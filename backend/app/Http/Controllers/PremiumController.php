@@ -29,11 +29,13 @@ class PremiumController extends Controller
     public function index(Request $request, MidtransService $midtrans): Response
     {
         $user = $request->user();
-        $pending = $user ? $this->pendingInvoice($user) : null;
+        $plan = $user ? $user->effectivePlan() : 'free';
+        // kalo paket premiumnya udah aktif, jangan kirim info tagihan pending lagi biar ga muncul tombol bayar ulang //
+        $pending = ($user && $plan !== 'premium') ? $this->pendingInvoice($user) : null;
 
         // kirim data paket & riwayat ke halaman tampilan Vue Premium/Premium.vue (Inertia render) //
         return Inertia::render('Premium/Premium', [
-            'plan' => $user ? $user->effectivePlan() : 'free',
+            'plan' => $plan,
             'premiumUntil' => $user?->premium_until?->toDateTimeString(),
             'quota' => $user
                 ? ['remaining' => $user->quotaRemaining(), 'limit' => $user->dailyQuota()]
@@ -68,6 +70,11 @@ class PremiumController extends Controller
     // pake tipe balikan umum biar aman buat pindah halaman luar dari tampilan Vue maupun browser biasa (SymfonyResponse) //
     public function checkout(Request $request, MidtransService $midtrans): SymfonyResponse
     {
+        // cegah user yang paket premiumnya masih aktif biar ga bisa bayar dobel (active plan guard) //
+        if ($request->user()->effectivePlan() === 'premium') {
+            return back()->with('error', 'Paket Premium kamu sudah aktif.');
+        }
+
         if (! $midtrans->configured()) {
             return back()->with('error', 'Pembayaran belum dikonfigurasi. Hubungi admin lewat menu Bantuan.');
         }

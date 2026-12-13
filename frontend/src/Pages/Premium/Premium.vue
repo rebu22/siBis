@@ -154,27 +154,42 @@ function tanggal(iso) {
                     </p>
 
                     <template v-else>
-                        <button
-                            type="button"
-                            class="btn-primary mt-8 w-full"
-                            :disabled="!configured || memproses"
-                            @click="bayar"
-                        >
-                            {{ memproses ? 'Menyiapkan pembayaran…' : pending ? 'Lanjutkan pembayaran' : 'Bayar dengan Midtrans' }}
-                        </button>
+                        <template v-if="plan === 'premium'">
+                            <div
+                                class="mt-8 rounded-full border border-emerald-200 bg-emerald-50 px-5 py-3 text-center text-body-sm font-semibold text-emerald-700"
+                            >
+                                Paket Premium sudah aktif
+                            </div>
+                            <p class="mt-3 text-caption text-slate-500">
+                                Paket Premium kamu aktif sampai
+                                {{ premiumUntil ? tanggal(premiumUntil) : 'tanpa batas' }}.
+                                Tidak perlu melakukan pembayaran lagi selama masa aktif masih berjalan.
+                            </p>
+                        </template>
 
-                        <p v-if="!configured" class="mt-3 text-caption text-amber-700">
-                            Pembayaran belum dikonfigurasi. Isi MIDTRANS_SERVER_KEY di
-                            environment, lalu coba lagi.
-                        </p>
-                        <p v-else-if="pending" class="mt-3 text-caption text-amber-700">
-                            Kamu masih punya tagihan yang belum dibayar. Klik tombol untuk
-                            melanjutkan pembayaran yang sama — tidak membuat tagihan baru.
-                        </p>
-                        <p v-else class="mt-3 text-caption text-slate-500">
-                            Kamu akan diarahkan ke halaman pembayaran Midtrans. Setelah
-                            selesai, kembali ke siBis untuk melihat statusnya.
-                        </p>
+                        <template v-else>
+                            <button
+                                type="button"
+                                class="btn-primary mt-8 w-full"
+                                :disabled="!configured || memproses"
+                                @click="bayar"
+                            >
+                                {{ memproses ? 'Menyiapkan pembayaran…' : pending ? 'Lanjutkan pembayaran' : 'Bayar dengan Midtrans' }}
+                            </button>
+
+                            <p v-if="!configured" class="mt-3 text-caption text-amber-700">
+                                Pembayaran belum dikonfigurasi. Isi MIDTRANS_SERVER_KEY di
+                                environment, lalu coba lagi.
+                            </p>
+                            <p v-else-if="pending" class="mt-3 text-caption text-amber-700">
+                                Kamu masih punya tagihan yang belum dibayar. Klik tombol untuk
+                                melanjutkan pembayaran yang sama — tidak membuat tagihan baru.
+                            </p>
+                            <p v-else class="mt-3 text-caption text-slate-500">
+                                Kamu akan diarahkan ke halaman pembayaran Midtrans. Setelah
+                                selesai, kembali ke siBis untuk melihat statusnya.
+                            </p>
+                        </template>
                     </template>
                 </section>
             </div>
