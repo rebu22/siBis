@@ -4,30 +4,25 @@ namespace App\Services;
 
 use App\Models\AuditLog;
 use App\Models\Transaction;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use RuntimeException;
 use Throwable;
 
-/**
- * Integrasi Midtrans (RF-07/RF-21). Default sandbox; produksi lewat env.
- *
- * Alur yang dipakai:
- *   1. checkout -> POST Snap /transactions -> redirect_url Midtrans
- *   2. pengguna bayar -> kembali ke /premium/selesai?order_id=...
- *   3. halaman selesai menanyakan status ke API Midtrans (webhook tidak bisa
- *      menjangkau localhost), lalu mengaktifkan premium bila lunas
- *   4. webhook /midtrans/notification tetap disediakan untuk produksi
- */
+// penghubung aplikasi sama Midtrans (default mode Sandbox): mulai dari bikin halaman bayar, cek status, sampe terima laporan lunas otomatis (Midtrans Snap & Core API) //
 class MidtransService
 {
+    // fungsi configured(): gunanya buat ngecek apakah kunci rahasia Midtrans udah diisi di file .env atau belum (server key check) //
     public function configured(): bool
     {
         return filled($this->serverKey());
     }
 
     /** @return array{token?: string, redirect_url?: string} */
+    // fungsi createSnap(): gunanya buat minta Midtrans bikinin halaman pembayaran baru beserta kode transaksinya (POST Snap /transactions) //
     public function createSnap(Transaction $transaction): array
     {
         $transaction->loadMissing('user');
@@ -58,14 +53,15 @@ class MidtransService
 
         if ($response->failed()) {
             throw new RuntimeException(
-                'Midtrans menolak permintaan: '.($response->json('error_messages.0') ?? $response->status())
+                'Midtrans menolak permintaan: '
+                .($response->json('error_messages.0') ?? $response->status())
             );
         }
 
         return $response->json() ?? [];
     }
 
-    /** Status terbaru dari API Midtrans; dipakai halaman selesai. */
+    // fungsi status(): gunanya buat nanya status pembayaran terbaru langsung ke server Midtrans pake nomor pesanan (GET /v2/{order_id}/status) //
     public function status(string $orderId): array
     {
         $response = Http::withBasicAuth($this->serverKey(), '')
@@ -73,69 +69,105 @@ class MidtransService
             ->timeout(20)
             ->get($this->apiBase().'/'.rawurlencode($orderId).'/status');
 
+        if ($response->serverError()) {
+            throw new RuntimeException('Gagal mengecek status Midtrans: '.$response->status());
+        }
+
         return $response->json() ?? [];
     }
 
-    /**
-     * Validasi signature webhook Midtrans, lalu sinkronkan transaksi.
-     * Mengembalikan null bila order tidak dikenal.
-     */
+    // fungsi handleNotification(): gunanya buat nerima laporan otomatis dari Midtrans sekaligus ngecek tanda tangan keamanannya biar ga bisa dipalsuin (webhook SHA-512 signature) //
     public function handleNotification(array $payload): ?Transaction
     {
-        $expected = hash('sha512', ($payload['order_id'] ?? '')
+        if (! $this->configured()) {
+            throw new InvalidArgumentException('Kunci server Midtrans belum diatur.');
+        }
+
+        // rumus resmi Midtrans buat mastiin laporan ini beneran asli dari Midtrans (SHA-512 hash verification) //
+        $expected = hash(
+            'sha512',
+            ($payload['order_id'] ?? '')
             .($payload['status_code'] ?? '')
             .($payload['gross_amount'] ?? '')
-            .$this->serverKey());
+            .$this->serverKey()
+        );
 
         if (! hash_equals($expected, (string) ($payload['signature_key'] ?? ''))) {
             throw new InvalidArgumentException('Signature Midtrans tidak valid.');
         }
 
         $transaction = Transaction::query()
-            ->where('order_id', $payload['order_id'] ?? '')
+            ->where('order_id', (string) ($payload['order_id'] ?? ''))
             ->first();
 
         if (! $transaction) {
             return null;
         }
 
-        $this->sync($transaction, $payload);
+        // tolak kalo nominal uang di laporan beda sama harga tagihan kita di database (validasi gross_amount) //
+        if (isset($payload['gross_amount']) && (int) round((float) $payload['gross_amount']) !== (int) $transaction->amount) {
+            throw new InvalidArgumentException('Nominal pembayaran Midtrans tidak cocok dengan tagihan.');
+        }
 
-        return $transaction;
+        return $this->sync($transaction, $payload);
     }
 
-    /**
-     * Terapkan status Midtrans ke transaksi. Premium hanya diaktifkan sekali,
-     * supaya webhook yang dikirim berulang tidak memperpanjang masa aktif.
-     */
-    public function sync(Transaction $transaction, array $payload): void
+    // fungsi sync(): gunanya buat nyamain status transaksi di database kita sama data dari Midtrans & ngaktifin paket premium user sekali aja kalo udah lunas //
+    public function sync(Transaction $transaction, array $payload): Transaction
     {
-        $status = (string) ($payload['transaction_status'] ?? $transaction->status);
+        $rawStatus = strtolower((string) ($payload['transaction_status'] ?? ''));
+
+        // kalo user baru buka halaman bayar tapi belum milih metode bayar, Midtrans belum punya transaction_status jadi biarin tetep pending //
+        if ($rawStatus === '') {
+            return $transaction;
+        }
+
         $fraud = $payload['fraud_status'] ?? null;
 
-        $paid = $status === 'settlement'
-            || ($status === 'capture' && $fraud === 'accept');
+        $paid = $rawStatus === 'settlement'
+            || ($rawStatus === 'capture' && ($fraud === null || $fraud === 'accept'));
 
-        $wasPaid = $transaction->isPaid();
+        $status = match (true) {
+            $paid => 'settlement',
+            $rawStatus === 'partial_refund' => 'refund',
+            default => $rawStatus,
+        };
 
-        $transaction->forceFill([
-            'status' => $paid ? 'settlement' : $status,
-            'payment_type' => $payload['payment_type'] ?? $transaction->payment_type,
-            'paid_at' => $paid ? ($transaction->paid_at ?? now()) : $transaction->paid_at,
-            'raw_response' => $payload,
-        ])->save();
+        // kunci baris transaksi di database bentar biar kalo user balik ke web barengan sama laporan Midtrans masuk, masa aktifnya ga nambah dua kali (row lock) //
+        return DB::transaction(function () use ($transaction, $payload, $status, $paid) {
+            $fresh = Transaction::query()->lockForUpdate()->findOrFail($transaction->id);
+            $wasPaid = $fresh->isPaid();
 
-        if ($paid && ! $wasPaid) {
-            $transaction->user?->activatePremium($transaction->days);
+            // kalo sebelumnya udah tercatat lunas, jangan sampe laporan telat berstatus pending nimpa status lunasnya (anti-downgrade) //
+            if ($wasPaid && ! $paid && $status !== 'refund') {
+                return $fresh;
+            }
 
-            AuditLog::record('transaction.paid', $transaction, [
-                'order_id' => $transaction->order_id,
-                'amount' => $transaction->amount,
-            ]);
-        }
+            $waktuBayar = ! empty($payload['settlement_time'])
+                ? Carbon::parse($payload['settlement_time'])
+                : now();
+
+            $fresh->forceFill([
+                'status' => $status,
+                'payment_type' => $payload['payment_type'] ?? $fresh->payment_type,
+                'paid_at' => $paid ? ($fresh->paid_at ?? $waktuBayar) : $fresh->paid_at,
+                'raw_response' => $payload,
+            ])->save();
+
+            if ($paid && ! $wasPaid) {
+                $fresh->user?->activatePremium($fresh->days);
+
+                AuditLog::record('transaction.paid', $fresh, [
+                    'order_id' => $fresh->order_id,
+                    'amount' => $fresh->amount,
+                ]);
+            }
+
+            return $fresh;
+        });
     }
 
-    /** Gagal memanggil Midtrans tidak boleh membuat checkout 500. */
+    // fungsi safeStatus(): gunanya buat ngecek status ke Midtrans dengan aman supaya kalo jaringan gangguan halaman web ga ikutan error (graceful fallback) //
     public function safeStatus(Transaction $transaction): void
     {
         if (! $this->configured() || $transaction->isPaid()) {
@@ -152,11 +184,13 @@ class MidtransService
         }
     }
 
+    // fungsi serverKey(): gunanya buat ngambil kunci rahasia server Midtrans dari konfigurasi aplikasi //
     private function serverKey(): string
     {
         return (string) config('services.midtrans.server_key');
     }
 
+    // fungsi snapBase(): gunanya buat nentuin alamat server pembuatan halaman bayar, otomatis pake alamat Sandbox kalo bukan mode produksi //
     private function snapBase(): string
     {
         return config('services.midtrans.production')
@@ -164,6 +198,7 @@ class MidtransService
             : 'https://app.sandbox.midtrans.com/snap/v1';
     }
 
+    // fungsi apiBase(): gunanya buat nentuin alamat server pengecekan status transaksi, otomatis pake alamat Sandbox kalo bukan mode produksi //
     private function apiBase(): string
     {
         return config('services.midtrans.production')

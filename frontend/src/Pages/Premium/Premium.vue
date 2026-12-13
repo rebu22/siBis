@@ -3,6 +3,7 @@ import PublicLayout from '@/Layouts/PublicLayout.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
+// data kiriman dari backend: status paket, sisa kuota, harga, tagihan pending, sama riwayat bayar (Inertia props) //
 const props = defineProps({
     plan: { type: String, default: 'free' },
     premiumUntil: { type: String, default: null },
@@ -12,10 +13,13 @@ const props = defineProps({
     configured: { type: Boolean, default: false },
     transactions: { type: Array, default: () => [] },
     isGuest: { type: Boolean, default: false },
+    pending: { type: Object, default: null },
 });
 
+// penanda tombol lagi jalan biar user ga bisa mencet tombol bayar berkali-kali (loading state anti klik dobel) //
 const memproses = ref(false);
 
+// fungsi bayar(): gunanya buat ngirim permintaan beli paket premium ke backend pas tombol bayar diklik //
 function bayar() {
     if (!props.configured || memproses.value) return;
 
@@ -27,23 +31,28 @@ function bayar() {
     );
 }
 
+// pengubah angka harga jadi tulisan Rupiah kaya Rp49.000 (formatter mata uang) //
 const rupiah = new Intl.NumberFormat('id-ID', {
     style: 'currency',
     currency: 'IDR',
     maximumFractionDigits: 0,
 });
 
+// daftar terjemahan kode status dari Midtrans jadi tulisan bahasa Indonesia di tabel riwayat //
 const LABEL_STATUS = {
     pending: 'Menunggu pembayaran',
     settlement: 'Lunas',
     capture: 'Lunas',
+    paid: 'Lunas',
     expire: 'Kedaluwarsa',
+    expired: 'Kedaluwarsa',
     cancel: 'Dibatalkan',
     deny: 'Ditolak',
     failure: 'Gagal',
     refund: 'Dikembalikan',
 };
 
+// fungsi tanggal(): gunanya buat ngubah teks waktu dari server jadi tampilan tanggal & jam Indonesia yang rapi //
 function tanggal(iso) {
     if (!iso) return '—';
 
@@ -66,7 +75,7 @@ function tanggal(iso) {
             <h1 class="mt-3 text-h-sm font-bold text-slate-900">Paket Premium</h1>
             <p class="mt-2 max-w-2xl text-body-sm text-slate-500">
                 Naikkan kuota konsultasi dari 5 menjadi 100 pertanyaan per hari.
-                Pembayaran diproses Midtrans; paket aktif otomatis setelah pembayaran
+                Pembayaran diproses lewat Midtrans; paket aktif otomatis setelah pembayaran
                 terkonfirmasi.
             </p>
         </template>
@@ -151,12 +160,16 @@ function tanggal(iso) {
                             :disabled="!configured || memproses"
                             @click="bayar"
                         >
-                            {{ memproses ? 'Menyiapkan pembayaran…' : 'Bayar dengan Midtrans' }}
+                            {{ memproses ? 'Menyiapkan pembayaran…' : pending ? 'Lanjutkan pembayaran' : 'Bayar dengan Midtrans' }}
                         </button>
 
                         <p v-if="!configured" class="mt-3 text-caption text-amber-700">
                             Pembayaran belum dikonfigurasi. Isi MIDTRANS_SERVER_KEY di
                             environment, lalu coba lagi.
+                        </p>
+                        <p v-else-if="pending" class="mt-3 text-caption text-amber-700">
+                            Kamu masih punya tagihan yang belum dibayar. Klik tombol untuk
+                            melanjutkan pembayaran yang sama — tidak membuat tagihan baru.
                         </p>
                         <p v-else class="mt-3 text-caption text-slate-500">
                             Kamu akan diarahkan ke halaman pembayaran Midtrans. Setelah

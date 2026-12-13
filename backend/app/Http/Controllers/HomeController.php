@@ -6,9 +6,10 @@ use App\Models\Regulation;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** RF-01: halaman publik berisi profil perusahaan + kebijakan terbaru. */
+// pengatur tampilan halaman beranda depan aplikasi yang bebas diakses pengunjung umum //
 class HomeController extends Controller
 {
+    // fungsi index(): gunanya buat nampilin halaman depan berisi 3 dokumen kebijakan terbaru sama info harga paket premium Midtrans //
     public function index(): Response
     {
         return Inertia::render('Home', [

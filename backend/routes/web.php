@@ -9,21 +9,21 @@ use App\Http\Controllers\RegulationController;
 use App\Http\Controllers\SupportController;
 use Illuminate\Support\Facades\Route;
 
-// --- Publik (RF-01..RF-04) ---
+// halaman publik yang bebas dibuka siapa aja: beranda & daftar dokumen kebijakan //
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/kebijakan', [RegulationController::class, 'index'])->name('regulations.index');
 Route::get('/kebijakan/{regulation}', [RegulationController::class, 'show'])->name('regulations.show');
 
-// --- Bantuan (RF-08, RF-09): terbuka untuk pengunjung, nama+email diminta bila tidak login. ---
+// pusat bantuan: boleh dikirim pengunjung tanpa login (cukup isi nama & email), dibatasi 5x per menit biar ga kena spam (rate limiting) //
 Route::get('/lapor-bug', [SupportController::class, 'bugForm'])->name('bug.create');
 Route::post('/lapor-bug', [SupportController::class, 'bugStore'])->middleware('throttle:5,1')->name('bug.store');
 Route::get('/hubungi-admin', [SupportController::class, 'contactForm'])->name('contact.create');
 Route::post('/hubungi-admin', [SupportController::class, 'contactStore'])->middleware('throttle:5,1')->name('contact.store');
 
-// Webhook Midtrans (RF-07): tanpa login, diverifikasi lewat signature.
+// jalur laporan otomatis dari server Midtrans pas ada pembayaran lunas; ga pake login karena dicek pake tanda tangan digital (webhook SHA-512) //
 Route::post('/midtrans/notification', [PremiumController::class, 'notification'])->name('midtrans.notification');
 
-// --- Konsultasi AI (RF-05..RF-13, RF-25, RF-26) + Premium: tamu boleh, user_id kosong. ---
+// halaman konsultasi AI, riwayat chat, sama info paket premium; tamu tanpa akun tetep boleh coba pake penanda tamu (guest-token middleware) //
 Route::middleware('guest-token')->group(function () {
     Route::get('/konsultasi', [ConsultationController::class, 'index'])->name('consultation.index');
     Route::post('/konsultasi', [ConsultationController::class, 'ask'])->middleware('throttle:consult')->name('consultation.ask');
@@ -40,7 +40,7 @@ Route::middleware('guest-token')->group(function () {
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    // Pembayaran tetap butuh akun: Midtrans butuh identitas pembeli + langganan disimpan ke user.
+    // proses beli paket premium wajib login & verifikasi email dulu biar masa aktif langganannya kesimpen ke akun user //
     Route::post('/premium', [PremiumController::class, 'checkout'])->middleware('throttle:6,1')->name('premium.checkout');
     Route::get('/premium/selesai', [PremiumController::class, 'finish'])->name('premium.finish');
 
@@ -50,7 +50,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
-// --- Admin (UC-03) ---
+// seluruh halaman khusus admin; wajib login, email terverifikasi, berstatus admin, & lolos kode OTP (middleware admin) //
 Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->group(function () {
     Route::get('/', [AdminController::class, 'dashboard'])->name('admin.dashboard');
     Route::get('/pengguna', [AdminController::class, 'users'])->name('admin.users');

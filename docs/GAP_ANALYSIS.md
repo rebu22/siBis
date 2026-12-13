@@ -19,7 +19,7 @@ Status: `[x]` selesai · `[~]` sebagian · `[ ]` belum ada
 | RF-04 | Detail artikel | [x] | `RegulationController@show` |
 | RF-05 | Bertanya ke AI | [x] | `ConsultationController@ask` |
 | RF-06 | Proses RAG | [x] | `RagClient` → FastAPI `/rag/ask`, sumber disimpan di `chat_messages.sources` |
-| RF-07 | Berlangganan Premium | [x] | `/premium` + Midtrans Snap (sandbox default), aktivasi otomatis via webhook/status API |
+| RF-07 | Berlangganan Premium | [x] | `/premium` + Xendit Invoice (sandbox default), aktivasi otomatis via webhook/status API |
 | RF-08 | Laporkan bug | [x] | `/lapor-bug` (publik) + screenshot di disk `public/lapor-bug` |
 | RF-09 | Kirim pesan ke admin | [x] | `/hubungi-admin` (publik; tamu isi nama+email) + `ContactMessage` |
 | RF-10 | Login + anti brute-force | [x] | `LoginRequest` + `RateLimiter` (5 percobaan) |
@@ -115,7 +115,7 @@ Status: `[x]` selesai · `[~]` sebagian · `[ ]` belum ada
 Dokumen lama sudah diperbarui pada Fase E:
 
 - `README.md` ditulis ulang: struktur `backend/` + `frontend/` + `ai-service/`,
-  alur pengguna/admin, Midtrans, operasional, dan pengujian.
+  alur pengguna/admin, Xendit, operasional, dan pengujian.
 - `ROADMAP.md` ditulis ulang: semua fase ditandai selesai; sisa hanya item
   deployment.
 - `docs/DFD.md` dibuat: DFD Level 0–2 + kamus data.

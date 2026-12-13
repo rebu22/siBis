@@ -89,7 +89,7 @@
         <p class="code">{{ $status }}</p>
         <h1>{{ $title }}</h1>
         <p class="body">{{ $hint }}</p>
-        <a class="action" href="{{ url('/') }}">Kembali ke beranda</a>
+        <a class="action" href="{{ url('/') }}" target="_top">Kembali ke beranda</a>
     </main>
 </body>
 </html>

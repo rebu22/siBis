@@ -8,34 +8,30 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
 
-/**
- * Kebijakan/regulasi berbentuk PDF. Isi teksnya tidak disimpan di sini: PDF diunggah ke layanan RAG,
- * yang mengekstrak dan memotongnya. `rag_doc_id` adalah kunci untuk menghapusnya kembali dari sana.
- */
+// cetakan data dokumen kebijakan PDF; isi teksnya diproses sistem AI pencari dokumen, jadi tabel ini cuma nyimpen info file & ID penghubungnya (Eloquent Model & RAG) //
+// daftar kolom tabel yang diizinin buat diisi sekaligus pas nyimpen atau ngubah data (fillable attributes) //
 #[Fillable(['user_id', 'title', 'slug', 'category', 'excerpt', 'file_path', 'file_size', 'rag_doc_id', 'status', 'published_at'])]
 class Regulation extends Model
 {
+    // fungsi casts(): gunanya buat ngubah kolom published_at dari teks biasa di database jadi objek tanggal-waktu otomatis (datetime casting) //
     protected function casts(): array
     {
         return ['published_at' => 'datetime'];
     }
 
+    // fungsi author(): gunanya buat nyambungin dokumen kebijakan ini ke akun admin yang nguploadnya (relasi BelongsTo) //
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
     }
 
-    /** Yang tampil ke publik hanya kebijakan yang benar-benar punya PDF. */
+    // fungsi scopePublished(): gunanya buat nyaring data supaya yang tampil ke publik cuma dokumen yang udah resmi terbit & ada file PDF-nya (query scope) //
     public function scopePublished(Builder $query): Builder
     {
         return $query->where('status', 'published')->whereNotNull('published_at')->whereNotNull('file_path');
     }
 
-    /**
-     * RF-03: pencarian judul/ringkasan. Semua nilai lewat binding — tidak pernah digabung ke string SQL.
-     * ponytail: wildcard (%/_) tidak di-escape, jadi "%" cocok ke semua. Tidak berbahaya.
-     * Ganti ke FULLTEXT (MySQL) + index kalau kebijakan sudah ribuan.
-     */
+    // fungsi scopeSearch(): gunanya buat nyari kata di judul atau ringkasan tanpa peduli huruf besar/kecil biar aman di PostgreSQL (case-insensitive search) //
     public function scopeSearch(Builder $query, ?string $term): Builder
     {
         $term = trim((string) $term);
@@ -44,19 +40,21 @@ class Regulation extends Model
             return $query;
         }
 
+        // apit kata kunci pake tanda % biar potongan kata di tengah kalimat tetep ikut ketemu (wildcard pencarian) //
         $like = '%'.$term.'%';
 
         return $query->where(fn (Builder $w) => $w
-            ->where('title', 'like', $like)
-            ->orWhere('excerpt', 'like', $like));
+            ->whereLike('title', $like, caseSensitive: false)
+            ->orWhereLike('excerpt', $like, caseSensitive: false));
     }
 
-    /** PDF disajikan lewat symlink `public/storage`, bukan dibaca PHP (NFR: hemat memori). */
+    // fungsi fileUrl(): gunanya buat bikinin link buka/download PDF langsung dari folder penyimpanan publik biar ga makan memori server (public storage URL) //
     public function fileUrl(): ?string
     {
         return $this->file_path ? Storage::disk('public')->url($this->file_path) : null;
     }
 
+    // fungsi getRouteKeyName(): gunanya buat ngatur alamat link halaman pake teks judul seperti "aturan-pajak" ketimbang angka ID (route key slug) //
     public function getRouteKeyName(): string
     {
         return 'slug';

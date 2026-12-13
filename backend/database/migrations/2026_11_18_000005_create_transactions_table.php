@@ -5,8 +5,8 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * RF-07/RF-21: transaksi premium lewat Midtrans. Satu baris = satu percobaan bayar.
- * Status mengikuti Midtrans (pending/settlement/expire/cancel/deny/failure).
+ * RF-07/RF-21: transaksi premium lewat Xendit. Satu baris = satu percobaan bayar.
+ * Kolom snap_* di-rename ke payment_* oleh migrasi 2026_11_25_000007.
  */
 return new class extends Migration
 {

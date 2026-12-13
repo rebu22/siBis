@@ -1,0 +1,7 @@
+ai-service
+frontend/node_modules
+backend/tests
+backend/public/hot
+docs
+.git
+*.zip

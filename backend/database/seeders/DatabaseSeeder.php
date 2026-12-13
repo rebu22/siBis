@@ -21,17 +21,8 @@ class DatabaseSeeder extends Seeder
             'address' => 'Jl. Contoh No. 1, Jakarta',
         ]);
 
-        $admin = User::factory()->create([
-            'name' => 'Admin siBis',
-            'email' => 'admin@sibis.test',
-        ]);
-        $admin->forceFill([
-            'role' => 'admin',
-            'plan' => 'premium',
-            'email_verified_at' => now(),
-            'password' => 'password',
-        ])->save();
-
+        // Akun admin sengaja tidak di-seed: OTP 2FA dikirim ke email, jadi admin
+        // harus memakai alamat asli. Promosikan akun lewat tinker (lihat README).
         $demo = User::factory()->create([
             'name' => 'Pelaku Usaha Demo',
             'email' => 'usaha@sibis.test',
@@ -48,6 +39,6 @@ class DatabaseSeeder extends Seeder
             ['role' => 'assistant', 'body' => 'Sebelum menandatangani, pastikan identitas dan kewenangan pihak yang menandatangani jelas, lingkup kerja sama terukur, serta mekanisme pembayaran dan penyelesaian sengketa tertulis. Contoh jawaban ini belum berasal dari basis pengetahuan, jadi tidak boleh dijadikan rujukan.', 'degraded' => true],
         ]);
 
-        $this->command?->info('Admin: admin@sibis.test / password — User: usaha@sibis.test / password (ganti sebelum dipakai di luar lokal).');
+        $this->command?->info('User demo: usaha@sibis.test / password. Admin: promosikan akun asli lewat tinker (README).');
     }
 }

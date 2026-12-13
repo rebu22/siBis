@@ -43,9 +43,10 @@ class GuestAccessTest extends TestCase
         $this->get('/riwayat')->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->component('History/Index'));
 
+        // sesuaikan nama halaman baru Premium/Premium.vue buat pengunjung tamu (Inertia component) //
         $this->get('/premium')->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Premium/Index')
+                ->component('Premium/Premium')
                 ->where('isGuest', true));
 
         $this->get('/hubungi-admin')->assertOk()

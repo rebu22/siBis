@@ -35,10 +35,7 @@ return [
         ],
     ],
 
-    /*
-     * Microservice RAG (FastAPI). NFR-23: alamatnya hanya boleh jaringan privat
-     * dan setiap permintaan wajib membawa token internal. Tanpa token, FastAPI menolak.
-     */
+    // pengaturan layanan AI pencari dokumen kebijakan; wajib di jaringan lokal & bawa token rahasia (FastAPI RAG microservice) //
     'rag' => [
         'url' => env('RAG_URL', 'http://127.0.0.1:8001'),
         'token' => env('RAG_TOKEN'),
@@ -46,10 +43,7 @@ return [
         'slow_ms' => (int) env('RAG_SLOW_MS', 10000),
     ],
 
-    /*
-     * Midtrans (RF-07/RF-21). Default sandbox; produksi cukup ganti
-     * MIDTRANS_IS_PRODUCTION=true dan isi kunci produksi.
-     */
+    // pengaturan pembayaran Midtrans; otomatis jalan di mode Sandbox selama MIDTRANS_IS_PRODUCTION bernilai false //
     'midtrans' => [
         'server_key' => env('MIDTRANS_SERVER_KEY', ''),
         'client_key' => env('MIDTRANS_CLIENT_KEY', ''),

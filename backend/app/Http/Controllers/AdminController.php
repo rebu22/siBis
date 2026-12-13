@@ -24,11 +24,7 @@ use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/**
- * UC-03 + area admin: dasbor, gerbang OTP, monitoring pengguna, CRM konten,
- * tindak lanjut laporan jawaban/bug, kotak masuk pesan, pembayaran premium,
- * dan audit log.
- */
+// ngatur semua halaman admin: dasbor, OTP, pantau user, kelola regulasi, laporan, pesan, bayar, & log audit //
 class AdminController extends Controller
 {
     public function dashboard(): Response
@@ -60,7 +56,7 @@ class AdminController extends Controller
         ]);
     }
 
-    /** UC-03: kirim kode sekali pakai. Kode lama langsung tidak berlaku. */
+    // kirim kode OTP sekali pake & langsung hangusin kode lama //
     public function sendOtp(Request $request): RedirectResponse
     {
         $user = $request->user();
@@ -74,7 +70,7 @@ class AdminController extends Controller
             'expires_at' => now()->addSeconds(OtpCode::TTL_SECONDS),
         ]);
 
-        // MAIL_MAILER=log saat dev, jadi kode muncul di storage/logs/laravel.log.
+        // pas dev pake MAIL_MAILER=log, jadi kodenya bisa diintip di storage/logs/laravel.log //
         Mail::raw(
             "Kode verifikasi admin siBis: {$code}\n\nBerlaku ".intdiv(OtpCode::TTL_SECONDS, 60).' menit. Jangan bagikan kode ini.',
             fn ($message) => $message->to($user->email)->subject('Kode verifikasi admin siBis'),
@@ -83,7 +79,7 @@ class AdminController extends Controller
         return back()->with('success', 'Kode verifikasi dikirim ke email admin.');
     }
 
-    /** UC-03: maks 5 percobaan per kode, kode disimpan sebagai hash. */
+    // cek kode OTP, maksimal 5x salah per kode //
     public function verifyOtp(Request $request): RedirectResponse
     {
         $request->validate(['code' => ['required', 'string', 'digits:6']]);
@@ -110,16 +106,17 @@ class AdminController extends Controller
         return redirect()->route('admin.dashboard')->with('success', 'Verifikasi dua faktor berhasil.');
     }
 
-    /** RF-18: monitoring pengguna — paket, pemakaian kuota hari ini, jumlah percakapan. */
+    // pantau daftar user, paket aktif, pemakaian kuota hari ini, & total chat //
     public function users(Request $request): Response
     {
         $search = trim((string) $request->query('q', ''));
 
+        // cari nama/email user tanpa bedain huruf besar kecil biar cocok di PostgreSQL //
         $users = User::query()
             ->when($search !== '', fn ($query) => $query->where(
                 fn ($inner) => $inner
-                    ->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
+                    ->whereLike('name', "%{$search}%", caseSensitive: false)
+                    ->orWhereLike('email', "%{$search}%", caseSensitive: false)
             ))
             ->withCount('chatSessions')
             ->latest('id')
@@ -150,7 +147,7 @@ class AdminController extends Controller
         ]);
     }
 
-    /** RF-17 / UC-18: admin mengubah konten profil tanpa menyentuh kode. */
+    // halaman edit profil perusahaan langsung dari panel admin //
     public function editProfile(): Response
     {
         return Inertia::render('Admin/Profile', [
@@ -178,7 +175,7 @@ class AdminController extends Controller
         return back()->with('success', 'Profil perusahaan diperbarui dan langsung tampil di halaman publik.');
     }
 
-    /** RF-26 / UC-11: admin meninjau laporan jawaban AI dan mengubah statusnya. */
+    // tinjau laporan jawaban AI dari user & ubah status penanganannya //
     public function reports(Request $request): Response
     {
         $status = (string) $request->query('status', '');
@@ -231,14 +228,15 @@ class AdminController extends Controller
         return back()->with('success', 'Laporan jawaban diperbarui.');
     }
 
-    /** NFR-21: jejak audit perubahan konten, hanya menampilkan metadata (tanpa isi sensitif). */
+    // tampilkan riwayat perubahan admin tanpa data sensitif //
     public function audit(Request $request): Response
     {
         $action = trim((string) $request->query('action', ''));
 
+        // filter nama aksi tanpa bedain huruf besar kecil di PostgreSQL //
         $logs = AuditLog::query()
             ->with('actor:id,name')
-            ->when($action !== '', fn ($query) => $query->where('action', 'like', "%{$action}%"))
+            ->when($action !== '', fn ($query) => $query->whereLike('action', "%{$action}%", caseSensitive: false))
             ->latest('id')
             ->paginate(30)
             ->withQueryString()
@@ -259,7 +257,7 @@ class AdminController extends Controller
         ]);
     }
 
-    /** RF-19 / UC-23: daftar laporan bug, bisa disaring status dan diberi catatan. */
+    // daftar laporan bug dari user, bisa difilter status & dikasih catatan admin //
     public function bugReports(Request $request): Response
     {
         $status = (string) $request->query('status', '');
@@ -310,7 +308,7 @@ class AdminController extends Controller
         return back()->with('success', 'Laporan bug diperbarui.');
     }
 
-    /** RF-20 / UC-24: kotak masuk pesan pengguna, bisa ditandai dibaca/belum. */
+    // kotak masuk pesan kontak dari user, bisa ditandain udah dibaca atau belum //
     public function messages(Request $request): Response
     {
         $filter = (string) $request->query('filter', '');
@@ -359,7 +357,7 @@ class AdminController extends Controller
         );
     }
 
-    /** RF-21 / UC-13: monitoring pembayaran premium beserta ringkasan pendapatan. */
+    // pantau transaksi langganan premium & ringkasan pemasukan //
     public function transactions(Request $request): Response
     {
         $status = (string) $request->query('status', '');
@@ -398,7 +396,7 @@ class AdminController extends Controller
         ]);
     }
 
-    /** RF-14: daftar kebijakan untuk CMS, dengan pencarian dan paginasi. */
+    // daftar dokumen regulasi di CMS lengkap sama pencarian & halaman //
     public function regulations(Request $request): Response
     {
         $filters = $request->only('q');
@@ -423,7 +421,7 @@ class AdminController extends Controller
         return Inertia::render('Admin/Regulations', ['regulations' => $regulations, 'filters' => $filters]);
     }
 
-    /** UC-18: PDF disimpan di disk publik (dibaca pengguna) sekaligus diindeks ke layanan RAG (dikutip chatbot). */
+    // simpen PDF ke storage publik sekalian kirim ke RAG biar bisa dikutip chatbot //
     public function storeRegulation(Request $request, RagClient $rag): RedirectResponse
     {
         $data = $this->validatedRegulation($request);
@@ -454,7 +452,7 @@ class AdminController extends Controller
 
         AuditLog::record('regulation.update', $regulation, ['status' => $regulation->status]);
 
-        // Indeks lama dipertahankan kecuali admin mengunggah PDF baru.
+        // pake terus indeks RAG lama kecuali kalo admin upload PDF baru //
         if (! $request->hasFile('file')) {
             return back()->with('success', 'Perubahan kebijakan tersimpan.');
         }
@@ -466,7 +464,7 @@ class AdminController extends Controller
             : back()->with('error', 'Perubahan tersimpan, tetapi PDF baru belum masuk basis pengetahuan: '.$sebab);
     }
 
-    /** Indeks ulang PDF yang sudah tersimpan (mis. saat unggah pertama layanan AI sedang mati). */
+    // kirim ulang PDF ke RAG kalo pas upload awal tadi layanan AI lagi mati //
     public function reindexRegulation(Regulation $regulation, RagClient $rag): RedirectResponse
     {
         if (! $regulation->file_path) {
@@ -479,7 +477,7 @@ class AdminController extends Controller
             return back()->with('error', 'Berkas PDF-nya tidak ada di penyimpanan. Unggah ulang lewat tombol Ubah.');
         }
 
-        // UploadedFile dibungkus dari berkas yang sudah ada supaya RagClient tidak perlu dua jalur unggah.
+        // bungkus file lama jadi UploadedFile biar ga perlu bikin dua fungsi kirim di RagClient //
         $file = new UploadedFile($path, basename($path), 'application/pdf', null, true);
         $sebab = $this->index($regulation, $file, $rag);
 
@@ -492,7 +490,7 @@ class AdminController extends Controller
         return back()->with('error', 'Indeks ulang gagal: '.$sebab);
     }
 
-    /** UC-25: hapus kebijakan sekaligus membuang potongannya dari basis pengetahuan. */
+    // hapus data regulasi, file PDF di storage, sekalian potongannya di RAG //
     public function destroyRegulation(Regulation $regulation, RagClient $rag): RedirectResponse
     {
         AuditLog::record('regulation.delete', $regulation, ['title' => $regulation->title]);
@@ -510,12 +508,7 @@ class AdminController extends Controller
         return back()->with('success', 'Kebijakan dihapus.');
     }
 
-    /**
-     * Simpan PDF ke disk publik lalu indeks ke RAG. Kegagalan indeks tidak membatalkan berkasnya:
-     * halaman publik tetap punya PDF, admin cuma diberi tahu bahwa chatbot belum bisa mengutipnya.
-     *
-     * @return string|null null kalau PDF masuk basis pengetahuan, selain itu alasan asli dari layanan
-     */
+    // simpen file PDF dulu ke publik; kalo RAG gagal tetep lanjut biar PDF-nya ga ilang //
     private function storePdf(Regulation $regulation, Request $request, RagClient $rag): ?string
     {
         $file = $request->file('file');
@@ -534,7 +527,7 @@ class AdminController extends Controller
         return $this->index($regulation, $file, $rag);
     }
 
-    /** @return string|null null kalau berhasil, selain itu alasan gagal (PDF pindai, layanan mati, ...) */
+    // balikin null kalo sukses masuk RAG, atau teks pesan errornya kalo gagal //
     private function index(Regulation $regulation, UploadedFile $file, RagClient $rag): ?string
     {
         $lama = $regulation->rag_doc_id;
@@ -547,7 +540,7 @@ class AdminController extends Controller
             return $e->getMessage();
         }
 
-        // Dokumen lama (kalau ada) dibuang setelah yang baru masuk, supaya tidak ada dua salinan.
+        // hapus dokumen lama di RAG sesudah yang baru sukses masuk biar ga dobel //
         if ($lama) {
             $rag->deleteDocument($lama);
         }
@@ -557,10 +550,7 @@ class AdminController extends Controller
         return null;
     }
 
-    /**
-     * Slug dibuat unik di sini, bukan lewat aturan unique, karena slug boleh dikosongkan
-     * dan diambil dari judul. Hasilnya: "judul-sama", "judul-sama-2", dst.
-     */
+    // bikin slug unik otomatis ("judul-sama", "judul-sama-2", dst) kalo dikosongin atau kembar //
     private function validatedRegulation(Request $request, ?Regulation $regulation = null): array
     {
         $data = $request->validate([
@@ -574,7 +564,7 @@ class AdminController extends Controller
 
         unset($data['file']);
 
-        // Kategori diketik bebas: "perizinan" dan "Perizinan" akan tampil sebagai dua filter terpisah.
+        // samain format huruf kategori biar "perizinan" & "Perizinan" ga kepecah jadi dua filter //
         if (array_key_exists('category', $data)) {
             $data['category'] = filled($data['category'])
                 ? Str::ucfirst(Str::lower(trim($data['category'])))
@@ -598,7 +588,7 @@ class AdminController extends Controller
         return $data;
     }
 
-    /** Hanya tampilkan bentuk samar email di UI supaya alamat lengkap tidak dirender di halaman. */
+    // sensor tampilan email jadi kayak ab***@domain.com biar alamat aslinya ga kebuka penuh di layar //
     private function mask(string $email): string
     {
         [$name, $domain] = array_pad(explode('@', $email, 2), 2, '');

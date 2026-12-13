@@ -15,7 +15,7 @@ riwayat konsultasi, langganan premium, dan kanal bantuan.
 | `backend/` | Laravel 13, Inertia, session auth, SQLite/MySQL |
 | `frontend/` | Vue 3, Vite, Tailwind CSS, Plus Jakarta Sans |
 | `ai-service/` | FastAPI, ChromaDB (opsional), endpoint LLM kompatibel OpenAI |
-| Pembayaran | Midtrans Snap (sandbox default) |
+| Pembayaran | Xendit Invoice (sandbox default) |
 | Pengujian | PHPUnit (75 test) |
 
 ## Struktur repositori
@@ -25,7 +25,7 @@ siBis/
 ├── backend/        Laravel: app, routes, database, tests, public
 ├── frontend/       Vue + Vite: src/Pages, src/Layouts, src/Components, src/css
 ├── ai-service/     FastAPI: app.py, chroma/, kb.sqlite3, run.sh
-├── docs/           SRS baru, gap analysis, DFD, panduan operasional & Midtrans
+├── docs/           SRS baru, gap analysis, DFD, panduan operasional & Xendit
 ├── start.sh        menyalakan backend + ai-service sekaligus
 ├── README.md
 └── ROADMAP.md
@@ -82,13 +82,15 @@ setelah mengubah `backend/.env`).
 
 ### Akun demo
 
-Dibuat oleh `php artisan migrate --seed`. Password keduanya `password` —
+Dibuat oleh `php artisan migrate --seed`. Password `password` —
 **ganti sebelum dipakai di luar lokal**.
 
 | Peran | Email | Password |
 |---|---|---|
-| Admin | `admin@sibis.test` | `password` |
 | Pengguna | `usaha@sibis.test` | `password` |
+
+Akun admin tidak di-seed karena verifikasi 2FA mengirim OTP ke email. Daftarkan
+akun dengan email asli, lalu promosikan lewat perintah `tinker` di bawah.
 
 ### Email
 
@@ -114,7 +116,7 @@ Gmail ada di `.env.example` (butuh App Password 16 karakter). Bawaan
    dilaporkan tidak akurat.
 7. **Premium** `/premium` — 100 pertanyaan/hari selama 30 hari. Halaman paket
    terbuka untuk tamu; pembelian tetap butuh akun agar masa aktif tersimpan.
-   Bayar lewat Midtrans (QRIS/VA/e-wallet), aktif otomatis setelah lunas.
+   Bayar lewat Xendit (QRIS/VA/e-wallet), aktif otomatis setelah lunas.
 8. **Bantuan** — `/lapor-bug` dan `/hubungi-admin` terbuka tanpa akun. Tamu
    mengisi nama+email agar admin bisa membalas lewat email.
 9. **Profil** `/profile` — ubah data, ganti password, atau hapus akun beserta
@@ -133,7 +135,7 @@ Gmail ada di `.env.example` (butuh App Password 16 karakter). Bawaan
    - `/admin/laporan` — tindak lanjut laporan jawaban AI.
    - `/admin/laporan-bug` — laporan bug + screenshot.
    - `/admin/pesan` — kotak masuk pesan pengguna.
-   - `/admin/pembayaran` — transaksi Midtrans & pendapatan lunas.
+   - `/admin/pembayaran` — transaksi Xendit & pendapatan lunas.
    - `/admin/audit` — jejak perubahan konten (metadata saja).
 
 Menjadikan akun lain admin:
@@ -143,19 +145,18 @@ cd backend
 php artisan tinker --execute='\App\Models\User::where("email","alamat@contoh.com")->first()->forceFill(["role"=>"admin"])->save();'
 ```
 
-## Midtrans
+## Xendit
 
-Panduan lengkap: [`docs/MIDTRANS.md`](docs/MIDTRANS.md). Ringkasnya:
+Panduan lengkap: [`docs/XENDIT.md`](docs/XENDIT.md). Ringkasnya:
 
 ```env
-MIDTRANS_SERVER_KEY=SB-Mid-server-xxxxxxxx
-MIDTRANS_CLIENT_KEY=SB-Mid-client-xxxxxxxx
-MIDTRANS_IS_PRODUCTION=false
-MIDTRANS_PREMIUM_PRICE=49000
-MIDTRANS_PREMIUM_DAYS=30
+XENDIT_SECRET_KEY=xnd_development_xxxxxxxx
+XENDIT_CALLBACK_TOKEN=xxxxxxxx
+XENDIT_PREMIUM_PRICE=49000
+XENDIT_PREMIUM_DAYS=30
 ```
 
-Tanpa `MIDTRANS_SERVER_KEY`, tombol bayar otomatis nonaktif dan tidak ada
+Tanpa `XENDIT_SECRET_KEY`, tombol bayar otomatis nonaktif dan tidak ada
 transaksi yang dibuat.
 
 ## Operasional
@@ -187,7 +188,7 @@ php artisan test
 ```
 
 75 test mencakup auth, kuota tamu/akun, isolasi riwayat per cookie, IDOR,
-injeksi pencarian, CMS, premium, webhook Midtrans, bug/pesan, audit log,
+injeksi pencarian, CMS, premium, webhook Xendit, bug/pesan, audit log,
 backup, retensi tamu, PII, dan health check.
 
 ## Dokumentasi
@@ -197,6 +198,6 @@ backup, retensi tamu, PII, dan health check.
 | `docs/SRS_siBis.md` | SRS baru sesuai implementasi final |
 | `docs/GAP_ANALYSIS.md` | Riwayat audit SRS lama vs kode, checklist RF/UC/NFR |
 | `docs/DFD.md` | DFD Level 0–2 (Mermaid) |
-| `docs/MIDTRANS.md` | Setup & alur pembayaran |
+| `docs/XENDIT.md` | Setup & alur pembayaran |
 | `docs/OPERASIONAL.md` | Backup, metrik, health check, PII |
 | `SRS_11241029.pdf` | SRS lama (arsip) |

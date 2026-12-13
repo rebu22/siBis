@@ -2,6 +2,7 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 
+// data kiriman dari backend: daftar transaksi per halaman, filter aktif, pilihan status, sama ringkasan uang masuk (Inertia props) //
 const props = defineProps({
     transactions: { type: Object, required: true },
     filters: { type: Object, default: () => ({}) },
@@ -12,23 +13,28 @@ const props = defineProps({
     },
 });
 
+// daftar terjemahan kode status dari Midtrans jadi tulisan bahasa Indonesia buat tombol filter & tabel //
 const LABEL_STATUS = {
     pending: 'Menunggu',
     settlement: 'Lunas',
     capture: 'Lunas',
+    paid: 'Lunas',
     expire: 'Kedaluwarsa',
+    expired: 'Kedaluwarsa',
     cancel: 'Dibatalkan',
     deny: 'Ditolak',
     failure: 'Gagal',
     refund: 'Dikembalikan',
 };
 
+// pengubah angka nominal transaksi jadi format tulisan Rupiah kaya Rp49.000 (formatter mata uang) //
 const rupiah = new Intl.NumberFormat('id-ID', {
     style: 'currency',
     currency: 'IDR',
     maximumFractionDigits: 0,
 });
 
+// fungsi saring(): gunanya buat nyaring daftar transaksi di tabel berdasarkan status yang diklik admin tanpa muat ulang penuh (query filter Inertia) //
 function saring(status) {
     router.get(
         route('admin.transactions'),
@@ -37,6 +43,7 @@ function saring(status) {
     );
 }
 
+// fungsi tanggal(): gunanya buat ngubah teks waktu dari server jadi tampilan tanggal & jam Indonesia yang rapi //
 function tanggal(iso) {
     if (!iso) return '—';
 

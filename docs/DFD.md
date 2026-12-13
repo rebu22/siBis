@@ -18,7 +18,7 @@ flowchart LR
     PENGUNJUNG["Pengunjung<br/>(belum login)"]
     PENGGUNA["Pengguna<br/>(terdaftar)"]
     ADMIN["Admin"]
-    MIDTRANS["Midtrans<br/>(Snap & API status)"]
+    XENDIT["Xendit<br/>(Invoice & API status)"]
     LLM["Penyedia LLM<br/>(endpoint OpenAI-compatible)"]
 
     SIBIS(("0<br/>siBis"))
@@ -32,8 +32,8 @@ flowchart LR
     ADMIN -->|"login + OTP, CRUD kebijakan,<br/>edit profil, tindak lanjut laporan"| SIBIS
     SIBIS -->|"dasbor, daftar pengguna, laporan,<br/>pesan, transaksi, audit log"| ADMIN
 
-    SIBIS -->|"permintaan transaksi Snap,<br/>cek status order"| MIDTRANS
-    MIDTRANS -->|"token & redirect URL,<br/>webhook notifikasi pembayaran"| SIBIS
+    SIBIS -->|"buat invoice,<br/>cek status invoice"| XENDIT
+    XENDIT -->|"invoice_url,<br/>webhook notifikasi pembayaran"| SIBIS
 
     SIBIS -->|"pertanyaan teredaksi + riwayat,<br/>dokumen PDF untuk indeks"| LLM
     LLM -->|"jawaban generatif"| SIBIS
@@ -52,7 +52,7 @@ flowchart TB
     PENGUNJUNG["Pengunjung"]
     PENGGUNA["Pengguna"]
     ADMIN["Admin"]
-    MIDTRANS["Midtrans"]
+    XENDIT["Xendit"]
     LLM["Penyedia LLM"]
 
     P1(("1.0<br/>Autentikasi<br/>& Akun"))
@@ -100,8 +100,8 @@ flowchart TB
     PENGGUNA -->|"minta checkout"| P4
     P4 -->|"redirect halaman bayar"| PENGGUNA
     P4 <-->|"order, status, nominal"| D7
-    P4 -->|"buat transaksi Snap"| MIDTRANS
-    MIDTRANS -->|"token, redirect URL,<br/>webhook"| P4
+    P4 -->|"buat invoice"| XENDIT
+    XENDIT -->|"id, invoice_url,<br/>webhook"| P4
     P4 -->|"perpanjang plan/premium_until"| D1
 
     %% Bantuan
@@ -188,7 +188,7 @@ Aturan penting pada Level 2:
 ```mermaid
 flowchart TB
     PENGGUNA["Pengguna"]
-    MIDTRANS["Midtrans"]
+    XENDIT["Xendit"]
     ADMIN["Admin"]
 
     P41(("4.1<br/>Tampilkan<br/>Paket"))
@@ -207,14 +207,14 @@ flowchart TB
 
     PENGGUNA -->|"klik bayar"| P42
     P42 -->|"baris transaksi pending"| D7
-    P42 -->|"POST Snap /transactions"| MIDTRANS
-    MIDTRANS -->|"token + redirect URL"| P42
+    P42 -->|"POST /v2/invoices"| XENDIT
+    XENDIT -->|"id + invoice_url"| P42
     P42 -->|"redirect ke halaman bayar"| PENGGUNA
 
-    MIDTRANS -->|"webhook /midtrans/notification"| P43
+    XENDIT -->|"webhook /xendit/webhook"| P43
     PENGGUNA -->|"kembali ke /premium/selesai"| P43
-    P43 -->|"GET status order"| MIDTRANS
-    MIDTRANS -->|"transaction_status"| P43
+    P43 -->|"GET /v2/invoices/{id}"| XENDIT
+    XENDIT -->|"status invoice"| P43
     P43 <-->|"update status, paid_at"| D7
     P43 -->|"bila lunas"| P44
 
@@ -240,7 +240,7 @@ belum-lunas menjadi lunas. Webhook berulang tidak menambah masa aktif lagi.
 | Pengunjung | Belum login; dapat membaca kebijakan, konsultasi (mode tamu), mendaftar, dan mengirim laporan bug/pesan |
 | Pengguna | Akun terverifikasi; konsultasi, riwayat, premium, pesan admin |
 | Admin | Akun `role=admin` dengan OTP; mengelola konten dan menindaklanjuti laporan |
-| Midtrans | Payment gateway (Snap sandbox/produksi) |
+| Xendit | Payment gateway (Invoice sandbox/produksi) |
 | Penyedia LLM | Endpoint kompatibel OpenAI yang dipanggil layanan RAG |
 
 ### 5.2 Data store
@@ -253,7 +253,7 @@ belum-lunas menjadi lunas. Webhook berulang tidak menambah masa aktif lagi.
 | D4 | `regulations` | Metadata kebijakan, berkas PDF, `rag_doc_id` | 3.0, 6.0 |
 | D5 | `company_profiles` | Visi, misi, layanan, kontak publik | 3.0, 6.0 |
 | D6 | `answer_ratings`, `answer_reports` | Nilai 1–5, alasan laporan, status tindak lanjut (akun/tamu) | 2.0, 6.0 |
-| D7 | `transactions` | Order Midtrans, nominal, status, `paid_at`, respons mentah | 4.0, 6.0 |
+| D7 | `transactions` | Order Xendit, nominal, status, `paid_at`, respons mentah | 4.0, 6.0 |
 | D8 | `bug_reports`, `contact_messages` | Laporan bug + screenshot, pesan pengguna | 5.0, 6.0 |
 | D9 | `audit_logs`, `otp_codes` | Jejak perubahan konten, OTP admin (hash) | 1.0, 4.0, 6.0 |
 | D10 | ChromaDB + `kb.sqlite3` | Indeks vektor & kata kunci dokumen kebijakan | 2.0, 3.0, 6.0 |
@@ -266,7 +266,7 @@ belum-lunas menjadi lunas. Webhook berulang tidak menambah masa aktif lagi.
 | Pertanyaan konsultasi | Pengguna → 2.1 | Teks 3–1000 karakter |
 | Prompt LLM | 2.4 → LLM | Pertanyaan teredaksi + maks. 4 pesan riwayat |
 | Jawaban AI | 2.4 → 2.5 | Teks jawaban, daftar sumber, flag degraded |
-| Notifikasi Midtrans | Midtrans → 4.3 | `order_id`, `transaction_status`, `gross_amount`, `signature_key` |
+| Notifikasi Xendit | Xendit → 4.3 | `external_id`, `status`, `paid_amount`, header `x-callback-token` |
 | Aktivasi premium | 4.4 → D1 | `plan=premium`, `premium_until` baru |
 | Audit perubahan | 6.0 → D9 | `actor_id`, `action`, `subject`, metadata |
 
@@ -280,5 +280,5 @@ belum-lunas menjadi lunas. Webhook berulang tidak menambah masa aktif lagi.
 | Pengguna → area admin | Middleware `auth`, `verified`, `admin`; OTP wajib segar (30 menit) |
 | Laravel → FastAPI | `Authorization: Bearer <RAG_TOKEN>`; FastAPI menolak 401 tanpa token |
 | FastAPI → LLM | Hanya teks pertanyaan teredaksi; tanpa nama/email/profil usaha |
-| Midtrans → aplikasi | Signature SHA-512 diverifikasi; order tak dikenal diabaikan |
+| Xendit → aplikasi | `x-callback-token` diverifikasi; order tak dikenal diabaikan |
 | Aplikasi → publik | Security headers + CSP nonce; PDF & screenshot lewat disk `public` |

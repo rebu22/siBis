@@ -17,7 +17,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->trustProxies(at: '*'); // ponytail: tunnel/proxy HTTPS->HTTP. Batasi ke IP proxy kalau nanti pakai VPS.
+        // percaya semua perantara jaringan pas jalan lewat tunnel/proxy, nanti batasi ke IP server asli kalo udah rilis di VPS (trusted proxies) //
+        $middleware->trustProxies(at: '*');
 
         $middleware->web(append: [
             HandleInertiaRequests::class,
@@ -25,7 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
             SecurityHeaders::class,
         ]);
 
-        // Webhook Midtrans tidak membawa token CSRF; keasliannya dijaga signature.
+        // laporan otomatis dari server Midtrans ga bawa token form browser, jadi lewatin pengecekan CSRF karena keasliannya udah dijaga tanda tangan SHA-512 //
         $middleware->validateCsrfTokens(except: ['midtrans/notification']);
 
         $middleware->alias([

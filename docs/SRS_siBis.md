@@ -35,7 +35,7 @@ kepada pengembang, penguji, dosen pembimbing, dan pemilik produk.
 - Konsultasi AI: tanya-jawab dengan rujukan regulasi, kuota harian, riwayat,
   penilaian, dan pelaporan jawaban. Tamu (tanpa akun) boleh mencoba dengan
   kuota 5/hari dan riwayat berbasis cookie 30 hari.
-- Langganan premium: pembayaran Midtrans, aktivasi otomatis, monitoring admin.
+- Langganan premium: pembayaran Xendit, aktivasi otomatis, monitoring admin.
   Halaman paket dapat dilihat tamu; pembelian tetap wajib akun.
 - Bantuan: laporan bug (publik) dan pesan ke admin (publik; tamu mengisi
   nama+email).
@@ -59,7 +59,7 @@ kepada pengembang, penguji, dosen pembimbing, dan pemilik produk.
 | NFR | Non-Functional Requirement |
 | RAG | Retrieval-Augmented Generation: ambil dokumen relevan lalu minta LLM menjawab |
 | LLM | Large Language Model |
-| Snap | Halaman pembayaran hosted Midtrans |
+| Invoice | Halaman pembayaran hosted Xendit |
 | OTP | One-Time Password untuk verifikasi admin |
 | PII | Personally Identifiable Information |
 | CSP | Content Security Policy |
@@ -71,7 +71,7 @@ kepada pengembang, penguji, dosen pembimbing, dan pemilik produk.
 
 1. `docs/DFD.md` — DFD Level 0–2 dan kamus data.
 2. `docs/GAP_ANALYSIS.md` — audit SRS lama vs kode, checklist RF/UC/NFR.
-3. `docs/MIDTRANS.md` — konfigurasi dan alur pembayaran.
+3. `docs/XENDIT.md` — konfigurasi dan alur pembayaran.
 4. `docs/OPERASIONAL.md` — backup, metrik, health check, PII.
 5. `SRS_11241029.pdf` — SRS versi 1.0 (arsip).
 6. UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi.
@@ -102,7 +102,7 @@ komponen yang dideploy bersama:
    Bersifat opsional saat pengembangan: bila mati, aplikasi tetap berjalan
    dengan jawaban fallback.
 
-Midtrans bertindak sebagai penyedia pembayaran eksternal; penyedia LLM
+Xendit bertindak sebagai penyedia pembayaran eksternal; penyedia LLM
 (kompatibel OpenAI) dipanggil hanya oleh layanan AI.
 
 ### 2.2 Fungsi produk
@@ -112,7 +112,7 @@ Midtrans bertindak sebagai penyedia pembayaran eksternal; penyedia LLM
 | Publik | Profil perusahaan, daftar/cari/detail kebijakan PDF, lapor bug, pesan ke admin |
 | Akun | Registrasi, verifikasi email, login, logout, reset password, hapus akun |
 | Konsultasi | Tanya AI (akun atau tamu), rujukan sumber, kuota, riwayat, hapus riwayat, rating, lapor jawaban |
-| Premium | Halaman paket (publik), checkout Midtrans, aktivasi otomatis, riwayat pembayaran |
+| Premium | Halaman paket (publik), checkout Xendit, aktivasi otomatis, riwayat pembayaran |
 | Bantuan | Pesan ke admin, kotak masuk admin, tindak lanjut laporan bug |
 | Admin | OTP, dasbor, pengguna, CMS kebijakan, CMS profil, laporan, pembayaran, audit |
 | Operasional | Backup harian, prune retensi, metrik LLM, health check, redaksi PII |
@@ -147,13 +147,13 @@ menetapkan `role`.
   dipercaya.
 - Layanan AI hanya menerima teks pertanyaan yang sudah diredaksi; tidak menerima
   identitas pengguna.
-- Pembayaran memakai Midtrans Snap; tidak ada penyimpanan data kartu.
+- Pembayaran memakai Xendit Invoice; tidak ada penyimpanan data kartu.
 - Audit log hanya mencatat **metadata** perubahan konten admin, bukan isi lengkap.
 
 ### 2.6 Asumsi dan ketergantungan
 
 - Penyedia LLM menyediakan endpoint kompatibel OpenAI dan kunci API valid.
-- Akun Midtrans (sandbox untuk pengembangan, produksi untuk rilis) tersedia.
+- Akun Xendit (sandbox untuk pengembangan, produksi untuk rilis) tersedia.
 - Server produksi menjalankan cron `schedule:run` setiap menit.
 - Email keluar dikonfigurasi; bila gagal, `MAIL_MAILER=failover` menulis ke log
   sehingga registrasi tetap berhasil.
@@ -179,7 +179,7 @@ flowchart LR
         KB[("ChromaDB +<br/>kb.sqlite3")]
     end
 
-    MIDTRANS["Midtrans Snap"]
+    XENDIT["Xendit Invoice"]
     LLM["Penyedia LLM"]
 
     BROWSER <-->|"HTTP + Inertia JSON"| LARAVEL
@@ -189,8 +189,8 @@ flowchart LR
     FASTAPI <--> KB
     FASTAPI -->|"prompt teredaksi"| LLM
     LLM -->|"jawaban"| FASTAPI
-    LARAVEL <-->|"Snap & status API"| MIDTRANS
-    MIDTRANS -->|"webhook"| LARAVEL
+    LARAVEL <-->|"Invoice & status API"| XENDIT
+    XENDIT -->|"webhook"| LARAVEL
 ```
 
 ### 3.2 Struktur repositori
@@ -237,7 +237,7 @@ siBis/
 | Font | Plus Jakarta Sans (self-hosted) | Patuh CSP `default-src 'self'` |
 | Basis data | SQLite / MySQL | Ringan di lokal, siap produksi |
 | Layanan AI | FastAPI, ChromaDB (opsional), SQLite FTS | Retrieval vektor + kata kunci |
-| Pembayaran | Midtrans Snap | QRIS, VA, e-wallet; sandbox tersedia |
+| Pembayaran | Xendit Invoice | QRIS, VA, e-wallet; sandbox tersedia |
 | Pengujian | PHPUnit 12 + Inertia testing | Feature test end-to-end per alur |
 | Operasional | Laravel scheduler, channel log `metrics` | Tanpa dependensi infrastruktur tambahan |
 
@@ -274,7 +274,7 @@ erDiagram
 | `audit_logs` | actor_id, action, subject_type, subject_id, meta, created_at | Metadata saja |
 | `bug_reports` | user_id, name, email, description, screenshot_path, status, admin_note | `user_id` boleh null |
 | `contact_messages` | user_id, name, email, subject, body, read_at | `user_id` null untuk tamu; nama+email diisi tamu |
-| `transactions` | user_id, order_id, plan, amount, days, status, payment_type, snap_token, snap_redirect_url, paid_at, expires_at, raw_response | Satu baris = satu percobaan bayar |
+| `transactions` | user_id, order_id, plan, amount, days, status, payment_type, payment_ref, payment_url, paid_at, expires_at, raw_response | Satu baris = satu percobaan bayar |
 
 Tabel bawaan Laravel yang dipakai: `password_reset_tokens`, `sessions`,
 `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`.
@@ -309,16 +309,16 @@ Tanpa token yang cocok, FastAPI menjawab `401`.
 Laravel membatasi: pertanyaan 3–1000 karakter, konteks 4 pesan terakhir,
 maksimal 400 karakter per pesan, dan maksimal 5 sumber disimpan.
 
-#### 3.5.2 Laravel ↔ Midtrans
+#### 3.5.2 Laravel ↔ Xendit
 
 | Arah | Detail |
 |---|---|
-| Buat transaksi | `POST https://app.sandbox.midtrans.com/snap/v1/transactions` (Basic Auth server key) |
-| Cek status | `GET https://api.sandbox.midtrans.com/v2/{order_id}/status` |
-| Webhook | `POST /midtrans/notification`, diverifikasi SHA-512 dari `order_id + status_code + gross_amount + server_key` |
+| Buat invoice | `POST https://api.xendit.co/v2/invoices` (Basic Auth: secret key sebagai username) |
+| Cek status | `GET https://api.xendit.co/v2/invoices/{id}` |
+| Webhook | `POST /xendit/webhook`, diverifikasi header `x-callback-token` |
 
-Produksi cukup mengganti `MIDTRANS_IS_PRODUCTION=true`; URL dan kode tidak
-berubah.
+Sandbox dan produksi memakai endpoint yang sama; hanya kuncinya yang berbeda
+(`xnd_development_...` vs `xnd_production_...`).
 
 ### 3.6 Alur kunci
 
@@ -358,22 +358,22 @@ sequenceDiagram
 sequenceDiagram
     participant U as Pengguna
     participant L as Laravel
-    participant T as Midtrans
+    participant T as Xendit
 
     U->>L: POST /premium
     L->>L: buat transactions (pending)
-    L->>T: POST /snap/v1/transactions
-    T-->>L: token + redirect_url
+    L->>T: POST /v2/invoices
+    T-->>L: id + invoice_url
     L-->>U: redirect ke halaman bayar
     U->>T: bayar (QRIS/VA/e-wallet)
     T-->>U: kembali ke /premium/selesai
     U->>L: GET /premium/selesai?order_id=...
-    L->>T: GET /v2/{order_id}/status
-    T-->>L: transaction_status
+    L->>T: GET /v2/invoices/{id}
+    T-->>L: status invoice
     L->>L: sync + activatePremium(days)
     L-->>U: "Premium aktif sampai ..."
-    T->>L: (produksi) webhook notifikasi
-    L->>L: verifikasi signature + sync idempoten
+    T->>L: (produksi) webhook invoice
+    L->>L: verifikasi x-callback-token + sync idempoten
 ```
 
 #### 3.6.3 Login admin
@@ -422,7 +422,7 @@ flowchart TD
 | RF-04 | Melihat detail kebijakan | Terpenuhi | `RegulationController@show` |
 | RF-05 | Bertanya kepada AI | Terpenuhi | `ConsultationController@ask` |
 | RF-06 | Proses konsultasi AI (RAG) | Terpenuhi | `RagClient` → FastAPI `/rag/ask` |
-| RF-07 | Berlangganan premium | Terpenuhi | `PremiumController` + Midtrans Snap |
+| RF-07 | Berlangganan premium | Terpenuhi | `PremiumController` + Xendit Invoice |
 | RF-08 | Melaporkan bug | Terpenuhi | `/lapor-bug` + `BugReport` |
 | RF-09 | Mengirim pesan ke admin | Terpenuhi | `/hubungi-admin` + `ContactMessage` |
 | RF-10 | Login (user/admin) | Terpenuhi | Breeze + rate limit |
@@ -558,14 +558,14 @@ flowchart TD
 - Halaman `/premium` menampilkan paket aktif, sisa kuota, harga, masa aktif, dan
   10 transaksi terakhir.
 - Checkout membuat transaksi `pending` dengan `order_id` unik, lalu mengarahkan
-  ke halaman Snap.
-- Harga dan durasi dari konfigurasi: `MIDTRANS_PREMIUM_PRICE` (default 49.000)
-  dan `MIDTRANS_PREMIUM_DAYS` (default 30).
-- Aktivasi terjadi saat status `settlement` (atau `capture` dengan
-  `fraud_status=accept`).
+  ke halaman Invoice. Invoice pending yang dibuat < 15 menit lalu dipakai ulang
+  dan checkout dikunci per pengguna agar klik berulang tidak membuat tagihan ganda.
+- Harga dan durasi dari konfigurasi: `XENDIT_PREMIUM_PRICE` (default 49.000)
+  dan `XENDIT_PREMIUM_DAYS` (default 30).
+- Aktivasi terjadi saat status invoice `PAID` atau `SETTLED`.
 - Perpanjangan dihitung dari sisa masa aktif bila masih ada.
 - Webhook berulang tidak menambah masa aktif dua kali.
-- Bila `MIDTRANS_SERVER_KEY` kosong, checkout ditolak dan tidak ada transaksi
+- Bila `XENDIT_SECRET_KEY` kosong, checkout ditolak dan tidak ada transaksi
   yang dibuat.
 - Throttle checkout 6/menit.
 
@@ -713,31 +713,31 @@ flowchart TD
 | | |
 |---|---|
 | Aktor | Pengguna terverifikasi |
-| Prakondisi | Login, `MIDTRANS_SERVER_KEY` terisi |
+| Prakondisi | Login, `XENDIT_SECRET_KEY` terisi |
 | Pascakondisi | Transaksi tercatat; `plan=premium` dan `premium_until` diperpanjang bila lunas |
 
 **Alur utama:**
 
 1. Pengguna membuka `/premium` dan melihat paket serta riwayat.
-2. Pengguna menekan **Bayar dengan Midtrans**.
-3. Sistem membuat transaksi `pending` dan meminta token Snap.
-4. Sistem mengarahkan pengguna ke halaman pembayaran Midtrans.
+2. Pengguna menekan **Bayar dengan Xendit**.
+3. Sistem membuat transaksi `pending` dan membuat invoice Xendit.
+4. Sistem mengarahkan pengguna ke halaman pembayaran Xendit.
 5. Pengguna membayar (QRIS/VA/e-wallet).
-6. Midtrans mengembalikan pengguna ke `/premium/selesai?order_id=...`.
-7. Sistem menanyakan status order ke API Midtrans.
-8. Bila lunas: status transaksi menjadi `settlement`, `paid_at` diisi,
+6. Xendit mengembalikan pengguna ke `/premium/selesai?order_id=...`.
+7. Sistem menanyakan status order ke API Xendit.
+8. Bila lunas: status transaksi menjadi `paid`, `paid_at` diisi,
    `plan=premium`, `premium_until` ditambah 30 hari, audit `transaction.paid`.
 9. Sistem menampilkan konfirmasi masa aktif.
 
 **Alur alternatif:**
 
-- 2a. Kunci Midtrans kosong → tombol nonaktif; bila dipaksa, checkout ditolak
+- 2a. Kunci Xendit kosong → tombol nonaktif; bila dipaksa, checkout ditolak
   tanpa membuat transaksi.
 - 7a. Status belum lunas → pengguna diberi pesan status dan dapat membuka
   halaman selesai lagi.
 - 8a. Webhook diterima berulang → transaksi yang sudah lunas tidak
   diperpanjang lagi (idempoten).
-- 8b. Signature webhook tidak valid → `403`, transaksi tidak berubah.
+- 8b. `x-callback-token` tidak valid → `403`, transaksi tidak berubah.
 
 #### UC-03 — Login admin (2FA)
 
@@ -869,7 +869,7 @@ infrastruktur dan tidak dapat dibuktikan hanya dari kode. Rincian ada di
 | RF-01, RF-17 | `HomeController`, `AdminController@updateProfile`, `CompanyProfile` | `AdminOperationsTest` |
 | RF-02..RF-04 | `RegulationController`, `Regulation` | `CoreFlowTest` |
 | RF-05, RF-06 | `ConsultationController@ask`, `RagClient` | `CoreFlowTest`, `GuestAccessTest`, `OperationsTest` |
-| RF-07 | `PremiumController`, `MidtransService`, `Transaction` | `PremiumTest` |
+| RF-07 | `PremiumController`, `XenditService`, `Transaction` | `PremiumTest` |
 | RF-08, RF-19 | `SupportController`, `AdminController@bugReports` | `SupportTest` |
 | RF-09, RF-20 | `SupportController`, `AdminController@messages` | `SupportTest`, `GuestAccessTest` |
 | RF-10..RF-13 | Controller Breeze, `LoginRequest`, `OtpCode` | `Auth/*`, `CoreFlowTest` |
@@ -919,7 +919,7 @@ mengutamakan kebenaran jawaban; pemulihan bergantung pada backup harian.
 
 ### 8.4 Payment gateway
 
-SRS lama tidak menentukan penyedia. Implementasi memakai **Midtrans Snap**
+SRS lama tidak menentukan penyedia. Implementasi memakai **Xendit Invoice**
 dengan mode sandbox sebagai default. QRIS, virtual account, dan e-wallet
 tersedia melalui satu integrasi. Tidak ada data kartu yang disimpan.
 
@@ -979,7 +979,7 @@ memakai penomoran UC-01..UC-25 yang konsisten dengan matriks di Bagian 5.
 | `Feature/GuestAccessTest` | Akses tamu, isolasi riwayat per cookie, kuota tamu, rating tamu, retensi 30 hari |
 | `Feature/PremiumTest` | Checkout, webhook, signature, aktivasi idempoten, kuota premium |
 | `Feature/OperationsTest` | Redaksi PII, metrik error, health check |
-| `Feature/BackupTest` | Snapshot + prune retensi |
+| `Feature/BackupTest` | Invoiceshot + prune retensi |
 | `Feature/ProfileTest` | Ubah profil, hapus akun, konfirmasi password |
 | `Unit/ContrastTest` | Kontras WCAG AA |
 | `Unit/ExampleTest` | Sanity check PHPUnit |
@@ -993,7 +993,7 @@ memakai penomoran UC-01..UC-25 yang konsisten dengan matriks di Bagian 5.
 3. Jawaban fallback tidak memotong kuota.
 4. Pengguna tidak dapat membuka atau menghapus data pengguna lain (404).
 5. Admin tanpa OTP segar tidak dapat membuka `/admin`.
-6. Checkout tanpa kunci Midtrans tidak membuat transaksi.
+6. Checkout tanpa kunci Xendit tidak membuat transaksi.
 7. Webhook dengan signature salah ditolak; webhook berulang tidak memperpanjang
    premium dua kali.
 8. Semua perubahan konten admin muncul di `/admin/audit`.
@@ -1022,10 +1022,11 @@ Dibuat oleh `php artisan migrate --seed`. Password: `password`.
 
 | Peran | Email |
 |---|---|
-| Admin | `admin@sibis.test` |
 | Pengguna | `usaha@sibis.test` |
 
-Ganti password sebelum dipakai di luar lingkungan lokal.
+Akun admin tidak di-seed karena OTP 2FA dikirim ke email; daftarkan akun dengan
+email asli lalu promosikan lewat tinker. Ganti password sebelum dipakai di luar
+lingkungan lokal.
 
 ### 10.2 Variabel lingkungan penting
 
@@ -1037,11 +1038,10 @@ Ganti password sebelum dipakai di luar lingkungan lokal.
 | `RAG_TOKEN` | — | Token internal wajib |
 | `RAG_TIMEOUT` | `30` (contoh `.env` 60) | Timeout panggilan AI |
 | `RAG_SLOW_MS` | `10000` | Ambang peringatan lambat |
-| `MIDTRANS_SERVER_KEY` | — | Kunci server Midtrans |
-| `MIDTRANS_CLIENT_KEY` | — | Kunci klien Midtrans |
-| `MIDTRANS_IS_PRODUCTION` | `false` | Mode sandbox/produksi |
-| `MIDTRANS_PREMIUM_PRICE` | `49000` | Harga premium (IDR) |
-| `MIDTRANS_PREMIUM_DAYS` | `30` | Durasi premium (hari) |
+| `XENDIT_SECRET_KEY` | — | Secret key Xendit (`xnd_development_...`) |
+| `XENDIT_CALLBACK_TOKEN` | — | Token verifikasi webhook Xendit |
+| `XENDIT_PREMIUM_PRICE` | `49000` | Harga premium (IDR) |
+| `XENDIT_PREMIUM_DAYS` | `30` | Durasi premium (hari) |
 | `BACKUP_DISK` | `backups` | Disk penyimpanan backup |
 | `BACKUP_RETENTION_DAYS` | `30` | Retensi backup |
 | `LOG_STACK` | `single` | Tujuan log/alerting |
@@ -1088,7 +1088,7 @@ python -m venv .venv
 | DELETE | `/riwayat/{id}` | `history.destroy` | Login + verified |
 | GET/POST | `/premium` | `premium.index/checkout` | Login + verified |
 | GET | `/premium/selesai` | `premium.finish` | Login + verified |
-| POST | `/midtrans/notification` | `midtrans.notification` | Publik (signature) |
+| POST | `/xendit/webhook` | `xendit.webhook` | Publik (callback token) |
 | GET | `/admin` | `admin.dashboard` | Admin + OTP |
 | GET | `/admin/pembayaran` | `admin.transactions` | Admin + OTP |
 | GET | `/admin/audit` | `admin.audit` | Admin + OTP |

@@ -28,7 +28,7 @@ urutan pengerjaan yang sudah dilalui, bukan rencana kosong.
 - [x] Konsultasi AI, riwayat, hapus riwayat, rating, lapor jawaban
 - [x] Mode tamu: konsultasi/riwayat/rating/lapor tanpa akun (cookie 30 hari,
       kuota 5/hari, retensi otomatis)
-- [x] Premium: Midtrans Snap, webhook, aktivasi otomatis, monitoring admin
+- [x] Premium: Xendit Snap, webhook, aktivasi otomatis, monitoring admin
 - [x] CMS: unggah/ubah/hapus kebijakan PDF, edit profil perusahaan
 - [x] Publik: cari kebijakan, detail PDF
 - [x] Bantuan: lapor bug + screenshot, pesan ke admin, kotak masuk admin
@@ -51,7 +51,7 @@ urutan pengerjaan yang sudah dilalui, bukan rencana kosong.
 - [x] SRS baru sesuai implementasi (`docs/SRS_siBis.md`)
 
 ## Sisa pekerjaan deployment (bukan fitur)
-- [ ] Isi kredensial Midtrans produksi dan URL webhook
+- [ ] Isi kredensial Xendit produksi dan URL webhook
 - [ ] Pasang HTTPS di reverse proxy (NFR-10)
 - [ ] Ukur latensi nyata di hosting (NFR-07/08)
 - [ ] Audit WCAG 2.1 AA penuh (NFR-25)

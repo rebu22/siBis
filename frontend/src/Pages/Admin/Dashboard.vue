@@ -2,11 +2,13 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';
 
+// data kiriman dari backend: angka statistik utama aplikasi sama 10 laporan jawaban AI terbaru (Inertia props) //
 defineProps({
     stats: { type: Object, required: true },
     reports: { type: Array, default: () => [] },
 });
 
+// daftar terjemahan nama kunci data statistik jadi judul kartu bahasa Indonesia di layar dasbor //
 const LABELS = {
     users: 'Pengguna',
     chats: 'Percakapan',

@@ -3,6 +3,7 @@ import PublicLayout from '@/Layouts/PublicLayout.vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
+// data kiriman dari backend: 3 dokumen kebijakan terbaru sama harga & durasi paket premium (Inertia props) //
 defineProps({
     regulations: { type: Array, default: () => [] },
     premium: {
@@ -11,11 +12,14 @@ defineProps({
     },
 });
 
+// ambil info profil perusahaan & akun user yang lagi login dari data bersama halaman (shared Inertia page props) //
 const company = computed(() => usePage().props.company);
 const user = computed(() => usePage().props.auth.user);
-// Tamu boleh langsung mencoba, tidak perlu daftar dulu.
+
+// arahkan tombol utama langsung ke halaman konsultasi karena tamu boleh coba tanpa daftar dulu (CTA link) //
 const ctaHref = computed(() => route('consultation.index'));
 
+// pengubah angka harga paket jadi format tulisan Rupiah kaya Rp49.000 (formatter mata uang) //
 const rupiah = new Intl.NumberFormat('id-ID', {
     style: 'currency',
     currency: 'IDR',
@@ -347,7 +351,7 @@ const rupiah = new Intl.NumberFormat('id-ID', {
                             {{ user ? 'Kelola langganan' : 'Lihat paket premium' }}
                         </Link>
                         <p class="mt-3 text-caption text-slate-500">
-                            Pembayaran diproses Midtrans. Aktivasi otomatis setelah pembayaran
+                            Pembayaran diproses lewat Midtrans. Aktivasi otomatis setelah pembayaran
                             terkonfirmasi.
                         </p>
                     </div>
