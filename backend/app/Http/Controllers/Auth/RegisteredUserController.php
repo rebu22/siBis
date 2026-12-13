@@ -58,6 +58,7 @@ class RegisteredUserController extends Controller
 
         Auth::login($user);
 
-        return redirect()->route('consultation.index');
+        // habis daftar langsung arahin ke halaman verifikasi email biar user cek kotak masuk sekali di awal //
+        return redirect()->route('verification.notice');
     }
 }

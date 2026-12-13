@@ -39,8 +39,8 @@ Route::middleware('guest-token')->group(function () {
     Route::get('/premium', [PremiumController::class, 'index'])->name('premium.index');
 });
 
-Route::middleware(['auth', 'verified'])->group(function () {
-    // proses beli paket premium wajib login & verifikasi email dulu biar masa aktif langganannya kesimpen ke akun user //
+Route::middleware('auth')->group(function () {
+    // proses beli paket premium cukup login dulu tanpa dicegat verifikasi email ulang biar masa aktif langganannya kesimpen ke akun user //
     Route::post('/premium', [PremiumController::class, 'checkout'])->middleware('throttle:6,1')->name('premium.checkout');
     Route::get('/premium/selesai', [PremiumController::class, 'finish'])->name('premium.finish');
 

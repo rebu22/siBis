@@ -6,7 +6,9 @@ import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
 
+// data kiriman dari backend: boleh reset kata sandi atau tidak, sama pesan status di layar (Inertia props) //
 defineProps({
     canResetPassword: {
         type: Boolean,
@@ -16,12 +18,17 @@ defineProps({
     },
 });
 
+// kotak isian formulir masuk akun yang isinya email, kata sandi, sama pilihan ingat saya (Inertia form) //
 const form = useForm({
     email: '',
     password: '',
     remember: false,
 });
 
+// penanda buat nampilin atau nyembunyiin huruf kata sandi pas tombol Lihat diklik (password visibility toggle) //
+const tampilSandi = ref(false);
+
+// fungsi submit(): gunanya buat ngirim email & kata sandi ke backend pas tombol Masuk diklik, terus ngosongin kolom sandi lagi habis selesai //
 const submit = () => {
     form.post(route('login'), {
         onFinish: () => form.reset('password'),
@@ -63,14 +70,24 @@ const submit = () => {
             <div class="mt-5">
                 <InputLabel for="password" value="Kata sandi" />
 
-                <TextInput
-                    id="password"
-                    type="password"
-                    class="mt-2 block w-full"
-                    v-model="form.password"
-                    required
-                    autocomplete="current-password"
-                />
+                <div class="relative mt-2">
+                    <TextInput
+                        id="password"
+                        :type="tampilSandi ? 'text' : 'password'"
+                        class="block w-full pr-24"
+                        v-model="form.password"
+                        required
+                        autocomplete="current-password"
+                    />
+
+                    <button
+                        type="button"
+                        @click="tampilSandi = !tampilSandi"
+                        class="absolute inset-y-0 right-0 flex items-center px-3 text-caption font-semibold text-slate-500 hover:text-indigo-600"
+                    >
+                        {{ tampilSandi ? 'Sembunyikan' : 'Lihat' }}
+                    </button>
+                </div>
 
                 <InputError class="mt-2" :message="form.errors.password" />
             </div>
@@ -99,6 +116,16 @@ const submit = () => {
                     Masuk
                 </PrimaryButton>
             </div>
+
+            <p class="mt-6 border-t border-slate-100 pt-5 text-center text-body-sm text-slate-600">
+                Belum punya akun?
+                <Link
+                    :href="route('register')"
+                    class="font-semibold text-indigo-600 hover:text-indigo-500"
+                >
+                    Daftar sekarang
+                </Link>
+            </p>
         </form>
     </GuestLayout>
 </template>

@@ -44,6 +44,7 @@ const verificationLinkSent = computed(
         <form @submit.prevent="submit">
             <div class="mt-6 flex flex-wrap items-center justify-between gap-4">
                 <SecondaryButton
+                    type="submit"
                     :class="{ 'opacity-25': form.processing }"
                     :disabled="form.processing"
                 >

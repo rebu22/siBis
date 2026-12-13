@@ -5,7 +5,9 @@ import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
 
+// kotak isian formulir daftar akun baru beserta info usaha user (Inertia form) //
 const form = useForm({
     name: '',
     email: '',
@@ -16,6 +18,11 @@ const form = useForm({
     city: '',
 });
 
+// penanda buat nampilin atau nyembunyiin kata sandi dan ulangi kata sandi pas tombol Lihat diklik (password visibility toggle) //
+const tampilSandi = ref(false);
+const tampilKonfirmasi = ref(false);
+
+// fungsi submit(): gunanya buat ngirim data pendaftaran akun ke backend pas tombol Daftar diklik, terus ngosongin kolom sandi lagi //
 const submit = () => {
     form.post(route('register'), {
         onFinish: () => form.reset('password', 'password_confirmation'),
@@ -106,14 +113,24 @@ const submit = () => {
             <div class="mt-5">
                 <InputLabel for="password" value="Kata sandi" />
 
-                <TextInput
-                    id="password"
-                    type="password"
-                    class="mt-2 block w-full"
-                    v-model="form.password"
-                    required
-                    autocomplete="new-password"
-                />
+                <div class="relative mt-2">
+                    <TextInput
+                        id="password"
+                        :type="tampilSandi ? 'text' : 'password'"
+                        class="block w-full pr-24"
+                        v-model="form.password"
+                        required
+                        autocomplete="new-password"
+                    />
+
+                    <button
+                        type="button"
+                        @click="tampilSandi = !tampilSandi"
+                        class="absolute inset-y-0 right-0 flex items-center px-3 text-caption font-semibold text-slate-500 hover:text-indigo-600"
+                    >
+                        {{ tampilSandi ? 'Sembunyikan' : 'Lihat' }}
+                    </button>
+                </div>
 
                 <InputError class="mt-2" :message="form.errors.password" />
             </div>
@@ -124,14 +141,24 @@ const submit = () => {
                     value="Ulangi kata sandi"
                 />
 
-                <TextInput
-                    id="password_confirmation"
-                    type="password"
-                    class="mt-2 block w-full"
-                    v-model="form.password_confirmation"
-                    required
-                    autocomplete="new-password"
-                />
+                <div class="relative mt-2">
+                    <TextInput
+                        id="password_confirmation"
+                        :type="tampilKonfirmasi ? 'text' : 'password'"
+                        class="block w-full pr-24"
+                        v-model="form.password_confirmation"
+                        required
+                        autocomplete="new-password"
+                    />
+
+                    <button
+                        type="button"
+                        @click="tampilKonfirmasi = !tampilKonfirmasi"
+                        class="absolute inset-y-0 right-0 flex items-center px-3 text-caption font-semibold text-slate-500 hover:text-indigo-600"
+                    >
+                        {{ tampilKonfirmasi ? 'Sembunyikan' : 'Lihat' }}
+                    </button>
+                </div>
 
                 <InputError
                     class="mt-2"
