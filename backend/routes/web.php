@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/kebijakan', [RegulationController::class, 'index'])->name('regulations.index');
 Route::get('/kebijakan/{regulation}', [RegulationController::class, 'show'])->name('regulations.show');
+Route::get('/kebijakan/{regulation}/cari', [RegulationController::class, 'search'])->name('regulations.search');
 
 // pusat bantuan: boleh dikirim pengunjung tanpa login (cukup isi nama & email), dibatasi 5x per menit biar ga kena spam (rate limiting) //
 Route::get('/lapor-bug', [SupportController::class, 'bugForm'])->name('bug.create');

@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Regulation;
+use App\Models\RegulationChunk;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -35,6 +37,48 @@ class RegulationController extends Controller
             'filters' => $filters,
             'categories' => Regulation::query()->published()->whereNotNull('category')
                 ->distinct()->orderBy('category')->pluck('category'),
+        ]);
+    }
+
+    /** Cari kata di dalam satu dokumen (pakai potongan teks yang sama dengan basis pengetahuan AI). */
+    public function search(Request $request, Regulation $regulation): JsonResponse
+    {
+        abort_unless($regulation->status === 'published' && $regulation->published_at, 404);
+
+        if (! $regulation->rag_doc_id) {
+            return response()->json(['q' => '', 'total' => 0, 'results' => []]);
+        }
+
+        $data = $request->validate([
+            'q' => ['required', 'string', 'min:2', 'max:100'],
+        ]);
+
+        $term = trim($data['q']);
+
+        if ($term === '') {
+            return response()->json(['q' => '', 'total' => 0, 'results' => []]);
+        }
+
+        $query = RegulationChunk::query()
+            ->where('doc_id', $regulation->rag_doc_id)
+            ->whereLike('content', '%'.$term.'%', caseSensitive: false);
+
+        $total = (clone $query)->count();
+
+        $results = $query
+            ->orderBy('chunk_index')
+            ->limit(30)
+            ->get(['chunk_index', 'content'])
+            ->map(fn (RegulationChunk $chunk) => [
+                'chunk_index' => (int) $chunk->chunk_index,
+                'content' => (string) $chunk->content,
+            ])
+            ->all();
+
+        return response()->json([
+            'q' => $term,
+            'total' => $total,
+            'results' => $results,
         ]);
     }
 

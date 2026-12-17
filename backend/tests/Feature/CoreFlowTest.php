@@ -69,6 +69,36 @@ class CoreFlowTest extends TestCase
         $this->get('/kebijakan/'.Str::slug('Draf Internal'))->assertNotFound();
     }
 
+    public function test_cari_kata_di_dalam_dokumen_memakai_chunks_dan_menolak_draft(): void
+    {
+        $regulation = $this->kebijakan();
+        $regulation->update(['rag_doc_id' => 'doc-uji']);
+
+        RegulationChunk::create([
+            'doc_id' => 'doc-uji',
+            'chunk_index' => 3,
+            'title' => $regulation->title,
+            'url' => '/kebijakan/'.$regulation->slug,
+            'content' => 'Pasal 7 mengatur tarif Pajak Penghasilan bagi Wajib Pajak orang pribadi.',
+        ]);
+
+        $this->getJson('/kebijakan/'.$regulation->slug.'/cari?q=penghasilan')
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('results.0.chunk_index', 3)
+            ->assertJsonFragment(['chunk_index' => 3]);
+
+        $this->getJson('/kebijakan/'.$regulation->slug.'/cari?q=tidakada')
+            ->assertOk()
+            ->assertJsonPath('total', 0);
+
+        $this->getJson('/kebijakan/'.$regulation->slug.'/cari?q=x')
+            ->assertStatus(422);
+
+        $draft = $this->kebijakan('draft', 'Draf Pajak');
+        $this->getJson('/kebijakan/'.$draft->slug.'/cari?q=pajak')->assertNotFound();
+    }
+
     public function test_riwayat_dan_penilaian_milik_orang_lain_tidak_bisa_diakses(): void
     {
         $other = $this->user();
