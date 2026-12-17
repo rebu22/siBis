@@ -7,12 +7,13 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * UC-03/NFR: area admin butuh role admin DAN OTP yang baru diverifikasi (30 menit).
+ * UC-03/NFR: area admin butuh role admin DAN OTP yang sudah diverifikasi.
+ * Verifikasi berlaku 8 jam (sepanjang sesi kerja admin) supaya tidak minta OTP tiap 30 menit.
  * Rute admin.2fa* dikecualikan supaya verifikasi OTP itu sendiri bisa diakses.
  */
 class EnsureAdmin
 {
-    public const SESSION_MINUTES = 30;
+    public const SESSION_MINUTES = 480;
 
     public function handle(Request $request, Closure $next): Response
     {
