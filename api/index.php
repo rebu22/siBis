@@ -1,12 +1,45 @@
 <?php
 
-// arahin semua folder cache sementara Laravel ke /tmp soalnya di Vercel cuma /tmp yang bisa ditulis pas jalan (read-only filesystem) //
-$_ENV['VIEW_COMPILED_PATH'] = '/tmp';
-$_ENV['APP_SERVICES_CACHE'] = '/tmp/services.php';
-$_ENV['APP_PACKAGES_CACHE'] = '/tmp/packages.php';
-$_ENV['APP_CONFIG_CACHE'] = '/tmp/config.php';
-$_ENV['APP_ROUTES_CACHE'] = '/tmp/routes.php';
-$_ENV['APP_EVENTS_CACHE'] = '/tmp/events.php';
+use Illuminate\Foundation\Application;
+use Illuminate\Http\Request;
 
-// terusin semua permintaan halaman web ke pintu masuk asli Laravel di backend/public/index.php //
-require __DIR__ . '/../backend/public/index.php';
+define('LARAVEL_START', microtime(true));
+
+// arahin semua file cache bootstrap Laravel ke /tmp soalnya di Vercel cuma folder /tmp yang boleh ditulis (read-only filesystem) //
+$caches = [
+    'VIEW_COMPILED_PATH' => '/tmp/storage/framework/views',
+    'APP_SERVICES_CACHE' => '/tmp/services.php',
+    'APP_PACKAGES_CACHE' => '/tmp/packages.php',
+    'APP_CONFIG_CACHE' => '/tmp/config.php',
+    'APP_ROUTES_CACHE' => '/tmp/routes.php',
+    'APP_EVENTS_CACHE' => '/tmp/events.php',
+];
+
+foreach ($caches as $key => $value) {
+    $_ENV[$key] = $value;
+    $_SERVER[$key] = $value;
+    putenv("{$key}={$value}");
+}
+
+// siapin subfolder penyimpanan sementara di /tmp/storage biar penulisan log, metrik AI, sama sesi ga pernah bikin crash 500 //
+foreach ([
+    '/tmp/storage/app/public',
+    '/tmp/storage/framework/cache/data',
+    '/tmp/storage/framework/sessions',
+    '/tmp/storage/framework/views',
+    '/tmp/storage/logs',
+] as $dir) {
+    if (! is_dir($dir)) {
+        mkdir($dir, 0755, true);
+    }
+}
+
+require __DIR__.'/../backend/vendor/autoload.php';
+
+/** @var Application $app */
+$app = require_once __DIR__.'/../backend/bootstrap/app.php';
+
+// pindahin seluruh storage_path() Laravel ke /tmp/storage khusus pas jalan di Vercel //
+$app->useStoragePath('/tmp/storage');
+
+$app->handleRequest(Request::capture());

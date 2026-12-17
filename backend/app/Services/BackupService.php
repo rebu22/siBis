@@ -5,25 +5,19 @@ namespace App\Services;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
-use Symfony\Component\Process\Process;
 use Throwable;
 
-/**
- * NFR-24: snapshot database + pemangkasan backup lama.
- *
- * SQLite memakai `VACUUM INTO` supaya snapshot konsisten walau ada penulisan.
- * MySQL/MariaDB memakai mysqldump; password dikirim lewat env MYSQL_PWD,
- * bukan argumen command line (agar tidak terlihat di daftar proses).
- */
+// pengatur cadangan database otomatis & pembersih file backup lama (NFR-24) //
+// SQLite pake VACUUM INTO biar salinan aman walau ada data baru masuk //
 class BackupService
 {
+    // fungsi create(): gunanya buat bikin file cadangan database terkompresi (.gz) sesuai driver yang aktif //
     public function create(): string
     {
         $driver = DB::connection()->getDriverName();
 
         $raw = match ($driver) {
             'sqlite' => $this->sqliteSnapshot(),
-            'mysql', 'mariadb' => $this->mysqlDump(),
             default => throw new RuntimeException('Driver database '.$driver.' belum didukung backup otomatis.'),
         };
 
@@ -81,33 +75,5 @@ class BackupService
         }
 
         return $data;
-    }
-
-    private function mysqlDump(): string
-    {
-        $config = config('database.connections.'.config('database.default'));
-
-        $process = new Process([
-            (string) config('backup.mysqldump'),
-            '--single-transaction',
-            '--quick',
-            '--routines',
-            '--skip-lock-tables',
-            '--host='.($config['host'] ?? '127.0.0.1'),
-            '--port='.($config['port'] ?? '3306'),
-            '--user='.($config['username'] ?? 'root'),
-            (string) ($config['database'] ?? ''),
-        ], null, [
-            'MYSQL_PWD' => (string) ($config['password'] ?? ''),
-        ]);
-
-        $process->setTimeout(600);
-        $process->run();
-
-        if (! $process->isSuccessful()) {
-            throw new RuntimeException('mysqldump gagal: '.trim($process->getErrorOutput()));
-        }
-
-        return $process->getOutput();
     }
 }
