@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\ChatMessage;
 use App\Models\ChatSession;
 use App\Models\Regulation;
+use App\Models\RegulationChunk;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -85,13 +86,32 @@ class CoreFlowTest extends TestCase
 
     public function test_jawaban_degraded_tidak_memotong_kuota_dan_tidak_menyimpan_sumber(): void
     {
+        Regulation::create([
+            'title' => 'KUH Perdata Pasal 1320',
+            'slug' => 'kuh-perdata-1320',
+            'status' => 'published',
+            'published_at' => now(),
+            'file_path' => 'kebijakan/kuhp.pdf',
+            'file_size' => 2048,
+            'rag_doc_id' => 'doc-kuhp',
+        ]);
+        RegulationChunk::create([
+            'doc_id' => 'doc-kuhp',
+            'chunk_index' => 0,
+            'title' => 'KUH Perdata Pasal 1320',
+            'url' => 'https://example.test/kuhp',
+            'content' => 'Empat syarat sah perjanjian. Perjanjian lisan sah bila memenuhi syarat subjektif dan objektif.',
+        ]);
+
         // Satu fake untuk kedua skenario: layanan belum siap (503) lalu jawaban normal.
-        Http::fake(fn (Request $request) => Str::contains($request->data()['question'] ?? '', 'lisan')
-            ? Http::response([
-                'answer' => 'Perjanjian sah bila memenuhi syarat subjektif dan objektif.',
-                'sources' => [['title' => 'KUH Perdata Pasal 1320', 'url' => 'https://example.test/kuhp', 'snippet' => 'Empat syarat sah perjanjian.']],
-            ])
-            : Http::response(['detail' => 'LLM belum dikonfigurasi'], 503));
+        Http::fake(function (Request $request) {
+            $messages = $request->data()['messages'] ?? [];
+            $question = Str::after((string) (end($messages)['content'] ?? ''), 'PERTANYAAN: ');
+
+            return Str::contains($question, 'lisan')
+                ? Http::response(['choices' => [['message' => ['content' => 'Perjanjian sah bila memenuhi syarat subjektif dan objektif.']]]])
+                : Http::response(['detail' => 'LLM belum dikonfigurasi'], 503);
+        });
 
         $user = $this->user();
 

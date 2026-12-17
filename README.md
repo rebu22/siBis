@@ -14,9 +14,9 @@ riwayat konsultasi, langganan premium, dan kanal bantuan.
 |---|---|
 | `backend/` | Laravel 13, Inertia, session auth, SQLite/MySQL |
 | `frontend/` | Vue 3, Vite, Tailwind CSS, Plus Jakarta Sans |
-| `ai-service/` | FastAPI, ChromaDB (opsional), endpoint LLM kompatibel OpenAI |
+| `ai-service/` | FastAPI legacy (tidak dipakai lagi; ekstraksi PDF & LLM kini di backend) |
 | Pembayaran | Xendit Invoice (sandbox default) |
-| Pengujian | PHPUnit (75 test) |
+| Pengujian | PHPUnit |
 
 ## Struktur repositori
 
@@ -26,15 +26,15 @@ siBis/
 ├── frontend/       Vue + Vite: src/Pages, src/Layouts, src/Components, src/css
 ├── ai-service/     FastAPI: app.py, chroma/, kb.sqlite3, run.sh
 ├── docs/           SRS baru, gap analysis, DFD, panduan operasional & Xendit
-├── start.sh        menyalakan backend + ai-service sekaligus
+├── start.sh        menyalakan backend
 ├── README.md
 └── ROADMAP.md
 ```
 
 ## Menjalankan di komputer sendiri
 
-Butuh PHP 8.3, Composer, Node.js 20+, Python 3.11+ (untuk layanan AI), dan
-ekstensi SQLite.
+Butuh PHP 8.3, Composer, Node.js 20+, dan database (SQLite lokal atau
+PostgreSQL/Supabase).
 
 ### 1. Backend
 
@@ -61,24 +61,20 @@ npm run build     # produksi
 
 Hasil build masuk ke `backend/public/build`; Laravel membacanya otomatis.
 
-### 3. Layanan AI (opsional)
+### 3. Model AI
 
-```sh
-cd ai-service
-python -m venv .venv
-.venv/bin/pip install -r requirements.txt
-./run.sh
-```
+Tidak ada layanan Python yang perlu dijalankan. PDF kebijakan diekstrak di
+Laravel (`smalot/pdfparser`) dan potongannya disimpan di tabel
+`regulation_chunks`; chatbot mencari konteks dari tabel itu lalu memanggil
+penyedia LLM kompatibel OpenAI langsung dari backend.
 
-`run.sh` membaca `RAG_TOKEN`, `LLM_BASE_URL`, `LLM_API_KEY`, dan `LLM_MODEL`
-dari `backend/.env`. Isi `LLM_FALLBACK_MODEL` (opsional) untuk model cadangan
-saat penyedia utama membalas 429/503; `LLM_FALLBACK_BASE_URL` +
-`LLM_FALLBACK_API_KEY` bila cadangannya penyedia lain. Tanpa layanan AI,
-aplikasi tetap berjalan dan menampilkan pesan fallback
-`Layanan konsultasi sementara tidak tersedia.`
+Isi `LLM_BASE_URL`, `LLM_MODEL`, dan `LLM_API_KEY` di `backend/.env`. Isi
+`LLM_FALLBACK_MODEL` (opsional) untuk model cadangan saat penyedia utama
+membalas 429/503; `LLM_FALLBACK_BASE_URL` + `LLM_FALLBACK_API_KEY` bila
+cadangannya penyedia lain. Tanpa LLM yang hidup, aplikasi tetap berjalan dan
+menampilkan pesan fallback `Layanan konsultasi sementara tidak tersedia.`
 
-Alternatif satu perintah dari akar repo: `./start.sh` (tambahkan `--restart`
-setelah mengubah `backend/.env`).
+Alternatif satu perintah dari akar repo: `./start.sh`.
 
 ### Akun demo
 
@@ -166,7 +162,7 @@ Panduan lengkap: [`docs/OPERASIONAL.md`](docs/OPERASIONAL.md).
 ```sh
 cd backend
 php artisan sibis:backup        # snapshot DB + prune retensi 30 hari
-php artisan sibis:health        # cek DB dan layanan RAG
+php artisan sibis:health        # cek DB dan penyedia LLM
 php artisan sibis:purge-guests  # hapus percakapan tamu > 30 hari
 ```
 
@@ -187,9 +183,10 @@ cd backend
 php artisan test
 ```
 
-75 test mencakup auth, kuota tamu/akun, isolasi riwayat per cookie, IDOR,
-injeksi pencarian, CMS, premium, webhook Xendit, bug/pesan, audit log,
-backup, retensi tamu, PII, dan health check.
+Test mencakup auth, kuota tamu/akun, isolasi riwayat per cookie, IDOR,
+injeksi pencarian, CMS, ekstraksi PDF, retrieval `regulation_chunks`, premium,
+webhook pembayaran, bug/pesan, audit log, backup, retensi tamu, PII, dan
+health check.
 
 ## Dokumentasi
 

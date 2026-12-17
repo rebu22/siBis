@@ -3,15 +3,14 @@
 namespace Tests\Feature;
 
 use App\Models\Regulation;
+use App\Models\RegulationChunk;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
+use Tests\Support\FakePdf;
 use Tests\TestCase;
 
 /**
@@ -41,7 +40,7 @@ class AdminCmsTest extends TestCase
     private function payload(array $attributes = []): array
     {
         return $attributes + [
-            'file' => UploadedFile::fake()->create('regulasi.pdf', 300, 'application/pdf'),
+            'file' => UploadedFile::fake()->createWithContent('regulasi.pdf', FakePdf::make(FakePdf::text())),
             'title' => 'Memilih Badan Usaha',
             'category' => 'Badan Usaha',
             'excerpt' => 'Ringkasan.',
@@ -49,18 +48,8 @@ class AdminCmsTest extends TestCase
         ];
     }
 
-    private function fakeRag(string $docId = 'd0c1'): void
-    {
-        Http::fake([
-            '*/rag/ingest/pdf' => Http::response(['id' => $docId, 'title' => 'Memilih Badan Usaha', 'chunks' => 7]),
-            '*/rag/documents/*' => Http::response(['deleted' => 7]),
-        ]);
-    }
-
     public function test_pengguna_biasa_tidak_bisa_membuka_monitoring_atau_menulis_kebijakan(): void
     {
-        Http::fake();
-
         $user = $this->user();
 
         $this->actingAs($user)->get('/admin/pengguna')->assertForbidden();
@@ -75,7 +64,6 @@ class AdminCmsTest extends TestCase
         $this->actingAs($user)->delete("/admin/kebijakan/{$tersimpan->slug}")->assertForbidden();
 
         $this->assertDatabaseCount('regulations', 1);
-        Http::assertNothingSent();
     }
 
     public function test_admin_bisa_melihat_daftar_pengguna_beserta_pemakaian_kuota(): void
@@ -96,29 +84,33 @@ class AdminCmsTest extends TestCase
     public function test_unggah_pdf_menyimpan_berkas_sekaligus_mengindeksnya_ke_chatbot(): void
     {
         Storage::fake('public');
-        $this->fakeRag('abc123');
 
         $admin = $this->admin();
 
-        $this->actingAs($admin)->post('/admin/kebijakan', $this->payload())->assertRedirect();
+        $this->actingAs($admin)->post('/admin/kebijakan', $this->payload())
+            ->assertRedirect()
+            ->assertSessionHas('success');
 
         $regulation = Regulation::firstOrFail();
 
         $this->assertSame('memilih-badan-usaha', $regulation->slug);
         $this->assertSame($admin->id, $regulation->user_id);
         $this->assertNotNull($regulation->published_at);
-        $this->assertSame('abc123', $regulation->rag_doc_id);
+        $this->assertNotNull($regulation->rag_doc_id);
         $this->assertSame('kebijakan/memilih-badan-usaha.pdf', $regulation->file_path);
         Storage::disk('public')->assertExists($regulation->file_path);
 
-        Http::assertSent(fn (Request $request) => Str::endsWith($request->url(), '/rag/ingest/pdf')
-            && $request->isMultipart());
+        $this->assertDatabaseHas('regulation_chunks', [
+            'doc_id' => $regulation->rag_doc_id,
+            'title' => 'Memilih Badan Usaha',
+        ]);
+        $this->assertGreaterThan(0, RegulationChunk::query()->where('doc_id', $regulation->rag_doc_id)->count());
 
         // Draf tidak boleh muncul di halaman publik.
         $this->actingAs($admin)->post('/admin/kebijakan', $this->payload([
             'title' => 'Masih Draf',
             'status' => 'draft',
-            'file' => UploadedFile::fake()->create('draf.pdf', 120, 'application/pdf'),
+            'file' => UploadedFile::fake()->createWithContent('draf.pdf', FakePdf::make(FakePdf::text())),
         ]))->assertRedirect();
 
         $this->get('/kebijakan')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
@@ -126,61 +118,56 @@ class AdminCmsTest extends TestCase
             ->has('regulations.data', 1));
     }
 
-    public function test_hanya_pdf_yang_diterima_dan_layanan_mati_tidak_jadi_galat_500(): void
+    public function test_hanya_pdf_yang_diterima_dan_pdf_pindai_tidak_jadi_galat_500(): void
     {
         Storage::fake('public');
         $admin = $this->admin();
-
-        Http::fake();
 
         $this->actingAs($admin)->post('/admin/kebijakan', $this->payload([
             'file' => UploadedFile::fake()->create('catatan.docx', 20, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
         ]))->assertSessionHasErrors('file');
 
-        Http::assertNothingSent();
-
-        // Layanan mati: PDF tetap tersimpan dan kebijakan tetap ada, tapi ditandai belum terindeks.
-        Http::fake(fn () => throw new ConnectionException('connection refused'));
-
+        // PDF tanpa teks (hasil pindai): berkas tetap tersimpan, tapi ditandai belum terindeks.
         $this->actingAs($admin)->post('/admin/kebijakan', $this->payload([
-            'title' => 'Kebijakan Tanpa Layanan',
+            'title' => 'Kebijakan Pindai',
+            'file' => UploadedFile::fake()->createWithContent('pindai.pdf', FakePdf::make('')),
         ]))->assertRedirect()->assertSessionHas('error');
 
         $regulation = Regulation::firstOrFail();
         $this->assertNull($regulation->rag_doc_id);
         Storage::disk('public')->assertExists($regulation->file_path);
+        $this->assertDatabaseCount('regulation_chunks', 0);
     }
 
-    public function test_alasan_gagal_indeks_dari_layanan_diteruskan_apa_adanya(): void
+    public function test_pdf_korup_ditolak_dengan_pesan_yang_jelas(): void
     {
         Storage::fake('public');
-        Http::fake([
-            '*/rag/ingest/pdf' => Http::response(['detail' => 'PDF tidak memuat teks yang bisa dibaca (hasil pindai?).'], 422),
-        ]);
 
-        $this->actingAs($this->admin())->post('/admin/kebijakan', $this->payload())
-            ->assertRedirect()
-            ->assertSessionHas('error', fn (string $pesan) => str_contains($pesan, 'hasil pindai'));
+        $this->actingAs($this->admin())->post('/admin/kebijakan', $this->payload([
+            'file' => UploadedFile::fake()->createWithContent('rusak.pdf', 'bukan pdf sama sekali'),
+        ]))->assertRedirect()->assertSessionHas('error', fn (string $pesan) => str_contains($pesan, 'PDF tidak bisa dibaca'));
+
+        $this->assertNull(Regulation::firstOrFail()->rag_doc_id);
     }
 
     public function test_kebijakan_belum_terindeks_bisa_diindeks_ulang_tanpa_unggah_ulang(): void
     {
         Storage::fake('public');
-        $this->fakeRag('ulang123');
 
         $regulation = Regulation::create([
             'title' => 'Kebijakan Pindai', 'slug' => 'kebijakan-pindai', 'status' => 'published',
             'published_at' => now(), 'file_path' => 'kebijakan/kebijakan-pindai.pdf', 'file_size' => 1024,
         ]);
-        Storage::disk('public')->put($regulation->file_path, '%PDF-1.4');
+        Storage::disk('public')->put($regulation->file_path, FakePdf::make(FakePdf::text()));
 
         $this->actingAs($this->admin())
             ->post("/admin/kebijakan/{$regulation->slug}/indeks")
             ->assertRedirect()
             ->assertSessionHas('success');
 
-        $this->assertSame('ulang123', $regulation->fresh()->rag_doc_id);
-        Http::assertSent(fn (Request $request) => Str::endsWith($request->url(), '/rag/ingest/pdf'));
+        $docId = $regulation->fresh()->rag_doc_id;
+        $this->assertNotNull($docId);
+        $this->assertDatabaseHas('regulation_chunks', ['doc_id' => $docId]);
 
         // Berkasnya hilang dari disk: jangan 500, beri tahu admin untuk unggah ulang.
         Storage::disk('public')->delete($regulation->file_path);
@@ -194,7 +181,6 @@ class AdminCmsTest extends TestCase
     public function test_kategori_disamakan_huruf_besar_kecilnya(): void
     {
         Storage::fake('public');
-        $this->fakeRag();
 
         $this->actingAs($this->admin())->post('/admin/kebijakan', $this->payload([
             'category' => '  perizinan USAHA ',
@@ -229,14 +215,13 @@ class AdminCmsTest extends TestCase
     public function test_judul_sama_menghasilkan_slug_berbeda(): void
     {
         Storage::fake('public');
-        $this->fakeRag();
 
         $admin = $this->admin();
         $payload = $this->payload(['status' => 'draft', 'title' => 'Kewajiban Data Pribadi']);
 
         $this->actingAs($admin)->post('/admin/kebijakan', $payload)->assertRedirect();
         $this->actingAs($admin)->post('/admin/kebijakan', $payload + [
-            'file' => UploadedFile::fake()->create('kedua.pdf', 100, 'application/pdf'),
+            'file' => UploadedFile::fake()->createWithContent('kedua.pdf', FakePdf::make(FakePdf::text())),
         ])->assertRedirect();
 
         $this->assertSame(
@@ -248,12 +233,13 @@ class AdminCmsTest extends TestCase
     public function test_mengubah_tanpa_berkas_baru_mempertahankan_indeks_lama(): void
     {
         Storage::fake('public');
-        $this->fakeRag('lama1');
 
         $admin = $this->admin();
         $this->actingAs($admin)->post('/admin/kebijakan', $this->payload(['status' => 'draft']))->assertRedirect();
 
         $regulation = Regulation::firstOrFail();
+        $docId = $regulation->rag_doc_id;
+        $this->assertNotNull($docId);
 
         $this->actingAs($admin)->patch("/admin/kebijakan/{$regulation->slug}", [
             'title' => 'Memilih Badan Usaha (Revisi)',
@@ -265,25 +251,25 @@ class AdminCmsTest extends TestCase
         $this->assertSame('Memilih Badan Usaha (Revisi)', $regulation->title);
         $this->assertSame('published', $regulation->status);
         $this->assertNotNull($regulation->published_at);
-        $this->assertSame('lama1', $regulation->rag_doc_id);
+        $this->assertSame($docId, $regulation->rag_doc_id);
+        $this->assertDatabaseHas('regulation_chunks', ['doc_id' => $docId]);
     }
 
     public function test_menghapus_kebijakan_membuang_pdf_dan_rujukannya(): void
     {
         Storage::fake('public');
-        $this->fakeRag('hapus1');
 
         $admin = $this->admin();
         $this->actingAs($admin)->post('/admin/kebijakan', $this->payload())->assertRedirect();
 
         $regulation = Regulation::firstOrFail();
         $path = $regulation->file_path;
+        $docId = $regulation->rag_doc_id;
 
         $this->actingAs($admin)->delete("/admin/kebijakan/{$regulation->slug}")->assertRedirect();
 
         $this->assertDatabaseCount('regulations', 0);
+        $this->assertDatabaseCount('regulation_chunks', 0);
         Storage::disk('public')->assertMissing($path);
-        Http::assertSent(fn (Request $request) => $request->method() === 'DELETE'
-            && Str::endsWith($request->url(), '/rag/documents/hapus1'));
     }
 }

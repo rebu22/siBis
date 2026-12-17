@@ -18,7 +18,7 @@ use Inertia\Response;
 /** UC-07..UC-11 / RF-05..RF-13, RF-25, RF-26: konsultasi AI, riwayat, penilaian, laporan. */
 class ConsultationController extends Controller
 {
-    /** Berapa pesan sebelumnya yang dikirim sebagai konteks ke FastAPI (batasi biaya token). */
+    /** Berapa pesan sebelumnya yang dikirim sebagai konteks ke LLM (batasi biaya token). */
     private const HISTORY_TURNS = 8;
 
     /** UC-08 / RF-06: selalu lanjut sesi terakhir; riwayat lengkap ada di halaman terpisah. */
@@ -32,7 +32,7 @@ class ConsultationController extends Controller
         ]);
     }
 
-    /** UC-07 langkah 2: simpan pertanyaan, panggil FastAPI, simpan jawaban + referensinya. */
+    /** UC-07 langkah 2: simpan pertanyaan, panggil LLM, simpan jawaban + referensinya. */
     public function ask(Request $request, RagClient $rag): RedirectResponse
     {
         $user = $request->user();

@@ -27,8 +27,7 @@ class GuestAccessTest extends TestCase
     private function fakeRag(): void
     {
         Http::fake(['*' => Http::response([
-            'answer' => 'Jawaban edukasi awal.',
-            'sources' => [['title' => 'UU PT', 'url' => 'https://example.test', 'snippet' => 'Ringkas.']],
+            'choices' => [['message' => ['content' => 'Jawaban edukasi awal.']]],
         ])]);
     }
 

@@ -3,7 +3,7 @@
 namespace App\Services;
 
 /**
- * NFR-16: redaksi data pribadi sebelum teks dikirim ke LLM/FastAPI.
+ * NFR-16: redaksi data pribadi sebelum teks dikirim ke LLM.
  * Yang diganti hanya salinan yang dikirim; pesan asli di database tetap utuh.
  */
 class PiiFilter

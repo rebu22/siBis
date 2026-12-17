@@ -35,12 +35,15 @@ return [
         ],
     ],
 
-    // pengaturan layanan AI pencari dokumen kebijakan; wajib di jaringan lokal & bawa token rahasia (FastAPI RAG microservice) //
-    'rag' => [
-        'url' => env('RAG_URL', 'http://127.0.0.1:8001'),
-        'token' => env('RAG_TOKEN'),
-        'timeout' => env('RAG_TIMEOUT', 30),
-        'slow_ms' => (int) env('RAG_SLOW_MS', 10000),
+    // penjawab AI (endpoint kompatibel OpenAI); konteks diambil dari tabel regulation_chunks //
+    'llm' => [
+        'base_url' => env('LLM_BASE_URL', ''),
+        'api_key' => env('LLM_API_KEY', ''),
+        'model' => env('LLM_MODEL', ''),
+        'fallback_base_url' => env('LLM_FALLBACK_BASE_URL', ''),
+        'fallback_api_key' => env('LLM_FALLBACK_API_KEY', ''),
+        'fallback_model' => env('LLM_FALLBACK_MODEL', ''),
+        'slow_ms' => (int) env('LLM_SLOW_MS', 10000),
     ],
 
     // pengaturan pembayaran Midtrans; otomatis jalan di mode Sandbox selama MIDTRANS_IS_PRODUCTION bernilai false //

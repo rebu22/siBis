@@ -10,10 +10,10 @@ use App\Models\Regulation;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
+use Tests\Support\FakePdf;
 use Tests\TestCase;
 
 /**
@@ -165,15 +165,11 @@ class AdminOperationsTest extends TestCase
     public function test_audit_log_mencatat_perubahan_kebijakan(): void
     {
         Storage::fake('public');
-        Http::fake([
-            '*/rag/ingest/pdf' => Http::response(['id' => 'doc1', 'title' => 'Kebijakan', 'chunks' => 3]),
-            '*/rag/documents/*' => Http::response(['deleted' => 3]),
-        ]);
 
         $admin = $this->admin();
 
         $this->actingAs($admin)->post('/admin/kebijakan', [
-            'file' => UploadedFile::fake()->create('kebijakan.pdf', 120, 'application/pdf'),
+            'file' => UploadedFile::fake()->createWithContent('kebijakan.pdf', FakePdf::make(FakePdf::text())),
             'title' => 'Kebijakan Audit',
             'status' => 'published',
         ])->assertRedirect();
@@ -184,6 +180,7 @@ class AdminOperationsTest extends TestCase
 
         $this->assertDatabaseHas('audit_logs', ['action' => 'regulation.create']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'regulation.delete']);
+        $this->assertDatabaseCount('regulation_chunks', 0);
 
         $this->actingAs($admin)->get('/admin/audit')
             ->assertOk()

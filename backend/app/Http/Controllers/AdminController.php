@@ -13,7 +13,7 @@ use App\Models\OtpCode;
 use App\Models\Regulation;
 use App\Models\Transaction;
 use App\Models\User;
-use App\Services\RagClient;
+use App\Services\RegulationIndexer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -422,7 +422,7 @@ class AdminController extends Controller
     }
 
     // simpen PDF ke storage publik sekalian kirim ke RAG biar bisa dikutip chatbot //
-    public function storeRegulation(Request $request, RagClient $rag): RedirectResponse
+    public function storeRegulation(Request $request, RegulationIndexer $indexer): RedirectResponse
     {
         $data = $this->validatedRegulation($request);
 
@@ -433,14 +433,14 @@ class AdminController extends Controller
 
         AuditLog::record('regulation.create', $regulation, ['status' => $regulation->status]);
 
-        $sebab = $this->storePdf($regulation, $request, $rag);
+        $sebab = $this->storePdf($regulation, $request, $indexer);
 
         return $sebab === null
             ? back()->with('success', 'Kebijakan tersimpan dan PDF masuk basis pengetahuan.')
             : back()->with('error', 'Kebijakan tersimpan, tetapi PDF belum masuk basis pengetahuan: '.$sebab.' Pakai tombol "Indeks ulang" untuk mencoba lagi.');
     }
 
-    public function updateRegulation(Request $request, Regulation $regulation, RagClient $rag): RedirectResponse
+    public function updateRegulation(Request $request, Regulation $regulation, RegulationIndexer $indexer): RedirectResponse
     {
         $data = $this->validatedRegulation($request, $regulation);
 
@@ -457,7 +457,7 @@ class AdminController extends Controller
             return back()->with('success', 'Perubahan kebijakan tersimpan.');
         }
 
-        $sebab = $this->storePdf($regulation, $request, $rag);
+        $sebab = $this->storePdf($regulation, $request, $indexer);
 
         return $sebab === null
             ? back()->with('success', 'Perubahan tersimpan dan PDF baru sudah diindeks.')
@@ -465,7 +465,7 @@ class AdminController extends Controller
     }
 
     // kirim ulang PDF ke RAG kalo pas upload awal tadi layanan AI lagi mati //
-    public function reindexRegulation(Regulation $regulation, RagClient $rag): RedirectResponse
+    public function reindexRegulation(Regulation $regulation, RegulationIndexer $indexer): RedirectResponse
     {
         if (! $regulation->file_path) {
             return back()->with('error', 'Kebijakan ini belum punya PDF.');
@@ -477,9 +477,9 @@ class AdminController extends Controller
             return back()->with('error', 'Berkas PDF-nya tidak ada di penyimpanan. Unggah ulang lewat tombol Ubah.');
         }
 
-        // bungkus file lama jadi UploadedFile biar ga perlu bikin dua fungsi kirim di RagClient //
+        // bungkus file lama jadi UploadedFile biar bisa dipakai ulang fungsi index() //
         $file = new UploadedFile($path, basename($path), 'application/pdf', null, true);
-        $sebab = $this->index($regulation, $file, $rag);
+        $sebab = $this->index($regulation, $file, $indexer);
 
         if ($sebab === null) {
             AuditLog::record('regulation.reindex', $regulation);
@@ -491,12 +491,12 @@ class AdminController extends Controller
     }
 
     // hapus data regulasi, file PDF di storage, sekalian potongannya di RAG //
-    public function destroyRegulation(Regulation $regulation, RagClient $rag): RedirectResponse
+    public function destroyRegulation(Regulation $regulation, RegulationIndexer $indexer): RedirectResponse
     {
         AuditLog::record('regulation.delete', $regulation, ['title' => $regulation->title]);
 
         if ($regulation->rag_doc_id) {
-            $rag->deleteDocument($regulation->rag_doc_id);
+            $indexer->delete($regulation->rag_doc_id);
         }
 
         if ($regulation->file_path) {
@@ -509,7 +509,7 @@ class AdminController extends Controller
     }
 
     // simpen file PDF dulu ke publik; kalo RAG gagal tetep lanjut biar PDF-nya ga ilang //
-    private function storePdf(Regulation $regulation, Request $request, RagClient $rag): ?string
+    private function storePdf(Regulation $regulation, Request $request, RegulationIndexer $indexer): ?string
     {
         $file = $request->file('file');
 
@@ -524,28 +524,23 @@ class AdminController extends Controller
         $path = $file->storeAs('kebijakan', $regulation->slug.'.pdf', 'public');
         $regulation->update(['file_path' => $path, 'file_size' => (int) $file->getSize()]);
 
-        return $this->index($regulation, $file, $rag);
+        return $this->index($regulation, $file, $indexer);
     }
 
-    // balikin null kalo sukses masuk RAG, atau teks pesan errornya kalo gagal //
-    private function index(Regulation $regulation, UploadedFile $file, RagClient $rag): ?string
+    // balikin null kalo sukses diekstrak ke regulation_chunks, atau teks pesan errornya kalo gagal //
+    private function index(Regulation $regulation, UploadedFile $file, RegulationIndexer $indexer): ?string
     {
-        $lama = $regulation->rag_doc_id;
-
         try {
-            $document = $rag->ingestPdf($file, $regulation->title, route('regulations.show', $regulation->slug));
+            $indexer->index(
+                $regulation,
+                (string) $file->getRealPath(),
+                route('regulations.show', $regulation->slug),
+            );
         } catch (\RuntimeException $e) {
             $regulation->update(['rag_doc_id' => null]);
 
             return $e->getMessage();
         }
-
-        // hapus dokumen lama di RAG sesudah yang baru sukses masuk biar ga dobel //
-        if ($lama) {
-            $rag->deleteDocument($lama);
-        }
-
-        $regulation->update(['rag_doc_id' => $document['id']]);
 
         return null;
     }

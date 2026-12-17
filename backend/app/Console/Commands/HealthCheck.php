@@ -16,7 +16,7 @@ class HealthCheck extends Command
 {
     protected $signature = 'sibis:health';
 
-    protected $description = 'Periksa database dan layanan RAG, catat alert bila tidak sehat';
+    protected $description = 'Periksa database dan penyedia LLM, catat alert bila tidak sehat';
 
     public function handle(): int
     {
@@ -30,20 +30,36 @@ class HealthCheck extends Command
             $this->error('Database: gagal');
         }
 
-        $url = rtrim((string) config('services.rag.url'), '/').'/health';
+        $base = rtrim((string) config('services.llm.base_url'), '/');
+        $model = (string) config('services.llm.model');
 
-        try {
-            $response = Http::timeout(5)->get($url);
-
-            if (! $response->successful()) {
-                $sehat = false;
-                Log::critical('Layanan RAG tidak sehat', ['status' => $response->status(), 'url' => $url]);
-                $this->error('RAG: HTTP '.$response->status());
-            }
-        } catch (Throwable $e) {
+        if ($base === '' || $model === '') {
             $sehat = false;
-            Log::critical('Layanan RAG tidak bisa dihubungi', ['reason' => $e->getMessage(), 'url' => $url]);
-            $this->error('RAG: tidak bisa dihubungi');
+            Log::critical('LLM belum dikonfigurasi');
+            $this->error('LLM: belum dikonfigurasi');
+        } else {
+            $url = $base.'/models';
+
+            try {
+                $request = Http::timeout(5);
+                $apiKey = (string) config('services.llm.api_key');
+
+                if ($apiKey !== '') {
+                    $request = $request->withToken($apiKey);
+                }
+
+                $response = $request->get($url);
+
+                if (! $response->successful()) {
+                    $sehat = false;
+                    Log::critical('Layanan LLM tidak sehat', ['status' => $response->status(), 'url' => $url]);
+                    $this->error('LLM: HTTP '.$response->status());
+                }
+            } catch (Throwable $e) {
+                $sehat = false;
+                Log::critical('Layanan LLM tidak bisa dihubungi', ['reason' => $e->getMessage(), 'url' => $url]);
+                $this->error('LLM: tidak bisa dihubungi');
+            }
         }
 
         $this->info($sehat ? 'Semua layanan sehat.' : 'Ada layanan bermasalah; lihat log.');

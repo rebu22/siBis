@@ -3,37 +3,36 @@
 namespace App\Services;
 
 use App\Models\ChatMessage;
-use Illuminate\Http\UploadedFile;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Jembatan Laravel -> FastAPI (NFR-23: jaringan privat + token internal).
+ * Penjawab chatbot: ambil konteks dari regulation_chunks (database) lalu panggil LLM
+ * kompatibel OpenAI langsung dari Laravel — tanpa layanan Python terpisah.
  *
- * - NFR-16: PiiFilter meredaksi email/telepon/NIK/NPWP sebelum dikirim; pesan asli tetap utuh di DB.
- * - NFR-17: layanan mati/timeout => jawaban degraded, bukan exception. Pemanggil tidak memotong kuota.
+ * - NFR-16: PiiFilter meredaksi email/telepon/NIK/NPWP sebelum dikirim ke LLM.
+ * - NFR-17: LLM mati/timeout => jawaban degraded, bukan exception. Pemanggil tidak memotong kuota.
  * - NFR-18/19: metrik durasi & status per panggilan (tanpa isi pertanyaan), plus alert bila lambat.
- *
- * kontrak FastAPI (ai-service/app.py):
- *   POST /rag/ask  {question, history:[{role,content}]}
- *   -> 200 {answer: string, sources: [{title, url?, snippet?}]}
- *   POST /rag/ingest/pdf (multipart file, title, url) -> {id, title, chunks}
- *   GET  /rag/documents -> [{id, title, chunks}]
- *   DELETE /rag/documents/{id} -> {deleted: int}
  */
 class RagClient
 {
     public const DEGRADED_ANSWER = 'Layanan konsultasi sementara tidak tersedia. Silakan coba beberapa saat lagi.';
 
-    /** ponytail: model 3B di CPU lambat kalau prompt panjang. 4 giliran terakhir cukup untuk menyambung percakapan; naikkan kalau pindah ke model/host lebih cepat. */
+    private const DISCLAIMER = 'Jawaban ini bersifat edukasi, bukan nasihat hukum untuk kasus tertentu.';
+
+    /** ponytail: model kecil di CPU lambat kalau prompt panjang. 4 giliran terakhir cukup untuk menyambung percakapan; naikkan kalau pindah ke model/host lebih cepat. */
     private const HISTORY_TURNS = 4;
 
     private const HISTORY_CHAR_LIMIT = 400;
 
-    /** Unggah PDF jauh lebih lama dari tanya-jawab; batas ini milik endpoint ingest saja. */
-    private const INGEST_TIMEOUT = 600;
+    /** Batas total percobaan LLM; lebih pendek dari timeout HTTP Laravel agar jawaban cadangan tetap terkirim. */
+    private const DEADLINE_SECONDS = 45;
 
-    public function __construct(private Metrics $metrics) {}
+    public function __construct(
+        private Metrics $metrics,
+        private RegulationIndexer $indexer,
+    ) {}
 
     /** @param  iterable<int, ChatMessage>  $history  pesan sebelum pertanyaan baru
      *  @return array{answer: string, sources: array<int, array<string, mixed>>, degraded: bool} */
@@ -41,44 +40,17 @@ class RagClient
     {
         $mulai = microtime(true);
 
-        $payload = [
-            'question' => PiiFilter::redact($question),
-            'history' => collect($history)
-                ->map(fn (ChatMessage $message) => [
-                    'role' => $message->role,
-                    'content' => PiiFilter::redact(mb_substr($message->body, 0, self::HISTORY_CHAR_LIMIT)),
-                ])
-                ->slice(-self::HISTORY_TURNS)
-                ->values()
-                ->all(),
-        ];
+        $sources = $this->indexer->search($question);
+        $messages = $this->messages($question, $history, $sources);
 
         try {
-            $response = Http::withToken((string) config('services.rag.token'))
-                ->acceptJson()
-                ->timeout((int) config('services.rag.timeout'))
-                ->post($this->url('/rag/ask'), $payload);
-
+            $jawaban = $this->complete($messages);
             $durasi = $this->durasi($mulai);
-
-            if ($response->failed() || ! is_string($response->json('answer'))) {
-                $this->metrics->record('rag.ask', [
-                    'status' => 'error',
-                    'http_status' => $response->status(),
-                    'duration_ms' => $durasi,
-                    'sources' => 0,
-                ]);
-                $this->alertLambat($durasi);
-
-                return $this->degraded('respons tidak valid (HTTP '.$response->status().')');
-            }
-
-            $jawaban = $response->json('answer');
-            $sumber = $this->sources($response->json('sources'));
+            $sumber = $this->sources($sources);
 
             $this->metrics->record('rag.ask', [
                 'status' => 'ok',
-                'http_status' => $response->status(),
+                'http_status' => 200,
                 'duration_ms' => $durasi,
                 'sources' => count($sumber),
                 'answer_chars' => mb_strlen($jawaban),
@@ -91,71 +63,172 @@ class RagClient
                 'degraded' => false,
             ];
         } catch (\Throwable $e) {
+            $status = $e->getCode();
+
             $this->metrics->record('rag.ask', [
-                'status' => 'exception',
+                'status' => $status > 0 ? 'error' : 'exception',
+                'http_status' => $status > 0 ? $status : null,
                 'duration_ms' => $this->durasi($mulai),
-                'reason' => class_basename($e),
+                'reason' => $status > 0 ? 'llm' : class_basename($e),
             ]);
 
             return $this->degraded($e->getMessage());
         }
     }
 
-    /**
-     * UC-18: unggah PDF regulasi ke basis pengetahuan. Teks diekstrak di layanan (pypdf),
-     * karena PHP tidak punya pembaca PDF bawaan dan menambah parser di sini cuma duplikasi.
-     *
-     * @return array{id: string, title: string, chunks: int}
-     *
-     * @throws \RuntimeException saat layanan mati atau PDF tidak terbaca
-     */
-    public function ingestPdf(UploadedFile $file, string $title, string $url = ''): array
+    /** @param  array<int, array<string, string>>  $messages
+     *  @throws \RuntimeException kode = status HTTP bila penyedia menolak, 0 bila koneksi gagal */
+    private function complete(array $messages): string
     {
-        try {
-            $response = Http::withToken((string) config('services.rag.token'))
-                ->timeout(self::INGEST_TIMEOUT) // PDF besar butuh puluhan detik, beda dari tanya-jawab
-                ->attach('file', (string) file_get_contents($file->getRealPath()), $file->getClientOriginalName())
-                ->post($this->url('/rag/ingest/pdf'), ['title' => $title, 'url' => $url]);
-        } catch (\Throwable $e) {
-            Log::warning('RAG ingest gagal', ['reason' => $e->getMessage()]);
+        $routes = $this->routes();
 
-            throw new \RuntimeException('Layanan AI tidak bisa dihubungi. Coba lagi setelah layanan hidup.');
+        if ($routes === []) {
+            throw new \RuntimeException('LLM belum dikonfigurasi');
         }
 
-        if ($response->failed() || ! is_string($response->json('id'))) {
-            Log::warning('RAG ingest ditolak', ['status' => $response->status()]);
+        $lastError = 'tidak ada respons';
+        $lastStatus = 0;
+        $deadline = microtime(true) + self::DEADLINE_SECONDS;
 
-            throw new \RuntimeException((string) ($response->json('detail') ?? 'PDF gagal diindeks.'));
+        foreach ($routes as [$baseUrl, $apiKey, $model]) {
+            for ($attempt = 0; $attempt < 3; $attempt++) {
+                if (microtime(true) >= $deadline) {
+                    break;
+                }
+
+                try {
+                    $request = Http::acceptJson()->timeout((int) min(20, max(5, $deadline - microtime(true))));
+
+                    if ($apiKey !== '') {
+                        $request = $request->withToken($apiKey);
+                    }
+
+                    $response = $request->post(rtrim($baseUrl, '/').'/chat/completions', [
+                        'model' => $model,
+                        'messages' => $messages,
+                        'temperature' => 0.2,
+                        'max_tokens' => 400,
+                    ]);
+
+                    if (in_array($response->status(), [429, 500, 502, 503, 504], true)) {
+                        $lastError = $model.': HTTP '.$response->status().' '.mb_substr($response->body(), 0, 160);
+                        $lastStatus = $response->status();
+                        $this->backoff($attempt);
+
+                        continue;
+                    }
+
+                    if ($response->failed()) {
+                        throw new \RuntimeException(
+                            $model.': HTTP '.$response->status().' '.mb_substr($response->body(), 0, 160),
+                            $response->status()
+                        );
+                    }
+
+                    $content = $this->content($response);
+
+                    if ($content !== '') {
+                        return $content;
+                    }
+
+                    $lastError = $model.': respons tanpa isi';
+                    $lastStatus = 0;
+                    break;
+                } catch (\RuntimeException $e) {
+                    if ($e->getCode() > 0) {
+                        $lastError = $e->getMessage();
+                        $lastStatus = $e->getCode();
+                        break;
+                    }
+
+                    $lastError = $model.': '.$e->getMessage();
+                    $lastStatus = 0;
+                    $this->backoff($attempt);
+                }
+            }
         }
 
-        return [
-            'id' => (string) $response->json('id'),
-            'title' => (string) $response->json('title'),
-            'chunks' => (int) $response->json('chunks'),
-        ];
+        Log::error('LLM gagal setelah percobaan ulang: '.$lastError);
+
+        throw new \RuntimeException($lastError, $lastStatus);
     }
 
-    /** UC-25: hapus dokumen + potongannya dari Chroma dan indeks kata kunci. */
-    public function deleteDocument(string $id): bool
+    private function content(Response $response): string
     {
-        $id = (string) preg_replace('/\W/', '', $id);
+        $content = $response->json('choices.0.message.content');
 
-        if ($id === '') {
-            return false;
+        return is_string($content) ? trim($content) : '';
+    }
+
+    private function backoff(int $attempt): void
+    {
+        if ($attempt >= 2 || app()->environment('testing')) {
+            return;
         }
 
-        try {
-            $ok = Http::withToken((string) config('services.rag.token'))
-                ->timeout((int) config('services.rag.timeout'))
-                ->delete($this->url('/rag/documents/'.$id))
-                ->successful();
-        } catch (\Throwable $e) {
-            Log::warning('RAG hapus dokumen gagal', ['reason' => $e->getMessage()]);
+        usleep(2_000_000 * ($attempt + 1));
+    }
 
-            return false;
+    /** @return array<int, array{0: string, 1: string, 2: string}> jalur utama lalu cadangan */
+    private function routes(): array
+    {
+        $config = config('services.llm');
+        $routes = [[$config['base_url'] ?? '', $config['api_key'] ?? '', $config['model'] ?? '']];
+
+        if (! empty($config['fallback_model'])) {
+            $routes[] = [
+                $config['fallback_base_url'] ?: ($config['base_url'] ?? ''),
+                $config['fallback_api_key'] ?: ($config['api_key'] ?? ''),
+                $config['fallback_model'],
+            ];
         }
 
-        return $ok;
+        return array_values(array_filter(
+            $routes,
+            fn (array $route) => $route[0] !== '' && $route[2] !== ''
+        ));
+    }
+
+    /**
+     * @param  iterable<int, ChatMessage>  $history
+     * @param  array<int, array<string, string>>  $sources
+     * @return array<int, array{role: string, content: string}>
+     */
+    private function messages(string $question, iterable $history, array $sources): array
+    {
+        $context = collect($sources)
+            ->map(fn (array $source, int $index) => '['.($index + 1).'] '.$source['title'].': '.($source['passage'] ?? ''))
+            ->implode("\n\n");
+
+        $system = 'Anda asisten siBis, pendamping hukum bisnis untuk pemilik usaha kecil di Indonesia. '
+            ."KONTEKS berisi potongan peraturan yang mungkin relevan.\n"
+            ."Aturan:\n"
+            ."1. Pertanyaan hukum: jawab berdasarkan KONTEKS dan tulis nomor rujukannya seperti [1] setiap kali menyebut dasar hukum.\n"
+            ."2. Sapaan, obrolan, atau pertanyaan tentang kemampuan Anda: jawab wajar dan singkat, tidak perlu memakai KONTEKS.\n"
+            ."3. Jangan mengarang pasal, angka, atau nama peraturan yang tidak ada di KONTEKS.\n"
+            ."4. Jika pertanyaan hukum tidak terjawab KONTEKS, katakan terus terang dan sebutkan peraturan yang tersedia.\n"
+            ."5. Jangan membuka jawaban dengan sapaan atau perkenalan diri; langsung ke inti.\n"
+            .'6. Ringkas, tanpa janji hasil. Bila jawaban memuat dasar hukum, tutup dengan: '.self::DISCLAIMER;
+
+        $messages = [['role' => 'system', 'content' => $system]];
+
+        foreach (collect($history)->slice(-self::HISTORY_TURNS) as $message) {
+            if (! in_array($message->role, ['user', 'assistant'], true)) {
+                continue;
+            }
+
+            $messages[] = [
+                'role' => $message->role,
+                'content' => PiiFilter::redact(mb_substr((string) $message->body, 0, self::HISTORY_CHAR_LIMIT)),
+            ];
+        }
+
+        $messages[] = [
+            'role' => 'user',
+            'content' => "KONTEKS:\n".($context ?: '(kosong)')."\n\nPERTANYAAN: ".PiiFilter::redact($question),
+        ];
+
+        return $messages;
     }
 
     private function durasi(float $mulai): int
@@ -165,25 +238,25 @@ class RagClient
 
     private function alertLambat(int $durasi): void
     {
-        $batas = (int) config('services.rag.slow_ms', 10000);
+        $batas = (int) config('services.llm.slow_ms', 10000);
 
         if ($durasi >= $batas) {
-            Log::warning('RAG lambat', ['duration_ms' => $durasi, 'threshold_ms' => $batas]);
+            Log::warning('LLM lambat', ['duration_ms' => $durasi, 'threshold_ms' => $batas]);
         }
     }
 
     /** @return array{answer: string, sources: array<int, array<string, mixed>>, degraded: bool} */
     private function degraded(string $reason): array
     {
-        Log::warning('RAG tidak tersedia', ['reason' => $reason]);
+        Log::warning('LLM tidak tersedia', ['reason' => $reason]);
 
         return ['answer' => self::DEGRADED_ANSWER, 'sources' => [], 'degraded' => true];
     }
 
-    /** Referensi dari layanan tidak pernah dipercaya mentah-mentah; ambil kunci yang dikenal saja. */
-    private function sources(mixed $sources): array
+    /** Referensi tidak pernah dipercaya mentah-mentah; ambil kunci yang dikenal saja. */
+    private function sources(array $sources): array
     {
-        return collect(is_array($sources) ? $sources : [])
+        return collect($sources)
             ->filter(fn ($source) => is_array($source) && filled($source['title'] ?? null))
             ->map(fn (array $source) => [
                 'title' => (string) $source['title'],
@@ -193,10 +266,5 @@ class RagClient
             ->take(5)
             ->values()
             ->all();
-    }
-
-    private function url(string $path): string
-    {
-        return rtrim((string) config('services.rag.url'), '/').$path;
     }
 }

@@ -36,7 +36,7 @@ class AppServiceProvider extends ServiceProvider
         // supaya bug sepeti role/email_verified_at yang "hilang" langsung terlihat.
         Model::preventSilentlyDiscardingAttributes($this->app->environment('local'));
 
-        // Lapisan kedua selain kuota harian: batasi burst ke FastAPI (10 tanya/menit/user).
+        // Lapisan kedua selain kuota harian: batasi burst ke endpoint LLM (10 tanya/menit/user).
         RateLimiter::for('consult', fn (Request $request) => Limit::perMinute(10)->by($request->user()?->id ?: $request->ip()));
     }
 }
