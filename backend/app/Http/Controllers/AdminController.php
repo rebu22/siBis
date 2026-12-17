@@ -19,6 +19,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -518,7 +519,7 @@ class AdminController extends Controller
         $config = config('filesystems.disks.public');
 
         if (($config['driver'] ?? '') !== 's3') {
-            return response()->json(['message' => 'Unggah langsung hanya tersedia saat disk publik memakai S3.'], 422);
+            return response()->json(['fallback' => true]);
         }
 
         $client = new S3Client([
@@ -528,6 +529,16 @@ class AdminController extends Controller
             'use_path_style_endpoint' => (bool) ($config['use_path_style_endpoint'] ?? false),
             'credentials' => ['key' => $config['key'], 'secret' => $config['secret']],
         ]);
+
+        try {
+            $client->headBucket(['Bucket' => $config['bucket']]);
+        } catch (\Throwable $e) {
+            Log::warning('Bucket PDF tidak bisa diakses', ['bucket' => $config['bucket'], 'reason' => $e->getMessage()]);
+
+            return response()->json([
+                'message' => 'Bucket "'.$config['bucket'].'" belum bisa diakses. Pastikan bucket sudah dibuat di Supabase Storage, berstatus Public, dan kredensial S3 benar. Detail: '.$e->getMessage(),
+            ], 422);
+        }
 
         $path = 'kebijakan/'.Str::uuid().'.pdf';
         $command = $client->getCommand('PutObject', [

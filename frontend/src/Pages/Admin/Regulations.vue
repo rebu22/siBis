@@ -100,10 +100,15 @@ async function unggahLangsung(file) {
         body: JSON.stringify({ filename: file.name }),
     });
 
-    // Disk publik lokal (dev) belum tentu S3: pakai unggah multipart biasa.
-    if (!res.ok) return null;
+    const data = await res.json().catch(() => ({}));
 
-    const data = await res.json();
+    // Disk publik lokal (dev): pakai unggah multipart biasa.
+    if (data.fallback) return null;
+
+    if (!res.ok) {
+        throw new Error(data.message || `Gagal menyiapkan unggahan (HTTP ${res.status}).`);
+    }
+
     const put = await fetch(data.url, {
         method: 'PUT',
         headers: data.headers ?? { 'Content-Type': 'application/pdf' },
@@ -111,7 +116,8 @@ async function unggahLangsung(file) {
     });
 
     if (!put.ok) {
-        throw new Error(`Gagal mengunggah PDF ke penyimpanan (HTTP ${put.status}).`);
+        const detail = (await put.text().catch(() => '')).slice(0, 300);
+        throw new Error(`Gagal mengunggah PDF ke penyimpanan (HTTP ${put.status})${detail ? `: ${detail}` : '.'}`);
     }
 
     return data.path;
