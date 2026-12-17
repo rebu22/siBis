@@ -30,8 +30,20 @@ class SecurityHeaders
         ];
 
         if (! (app()->environment('local') && file_exists(public_path('hot')))) {
+            // Upload PDF langsung ke Supabase Storage (presigned URL) butuh host itu di connect-src.
+            $connect = "'self'";
+            $endpoint = config('filesystems.disks.public.endpoint');
+
+            if (is_string($endpoint) && $endpoint !== '') {
+                $parts = parse_url($endpoint);
+
+                if (! empty($parts['scheme']) && ! empty($parts['host'])) {
+                    $connect .= ' '.$parts['scheme'].'://'.$parts['host'];
+                }
+            }
+
             $headers['Content-Security-Policy'] = "default-src 'self'; img-src 'self' data:; "
-                ."style-src 'self' 'unsafe-inline'; script-src 'self' 'nonce-{$nonce}'; connect-src 'self'; "
+                ."style-src 'self' 'unsafe-inline'; script-src 'self' 'nonce-{$nonce}'; connect-src {$connect}; "
                 ."frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
         }
 

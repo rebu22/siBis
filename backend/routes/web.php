@@ -73,6 +73,7 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->group(functio
 
     Route::get('/kebijakan', [AdminController::class, 'regulations'])->name('admin.regulations');
     Route::post('/kebijakan', [AdminController::class, 'storeRegulation'])->name('admin.regulations.store');
+    Route::post('/kebijakan/unggah-url', [AdminController::class, 'uploadUrl'])->name('admin.regulations.upload-url');
     Route::post('/kebijakan/{regulation}/indeks', [AdminController::class, 'reindexRegulation'])->name('admin.regulations.reindex');
     Route::patch('/kebijakan/{regulation}', [AdminController::class, 'updateRegulation'])->name('admin.regulations.update');
     Route::delete('/kebijakan/{regulation}', [AdminController::class, 'destroyRegulation'])->name('admin.regulations.destroy');

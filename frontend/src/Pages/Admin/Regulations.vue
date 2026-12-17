@@ -13,6 +13,7 @@ const props = defineProps({
 const terbuka = ref(props.regulations.data.length === 0);
 const sedangDiubah = ref(null);
 const berkas = ref(null);
+const mengunggah = ref(false);
 
 const q = ref(props.filters.q ?? '');
 
@@ -27,6 +28,7 @@ function cari() {
 
 const form = useForm({
     file: null,
+    uploaded_path: '',
     title: '',
     slug: '',
     category: '',
@@ -79,7 +81,65 @@ function batal() {
     terbuka.value = false;
 }
 
-function simpan() {
+function ambilXsrf() {
+    const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]+)/);
+
+    return match ? decodeURIComponent(match[1]) : '';
+}
+
+/** Upload PDF langsung ke Supabase Storage (presigned URL) supaya melewati batas body Vercel 4,5 MB. */
+async function unggahLangsung(file) {
+    const res = await fetch(route('admin.regulations.upload-url'), {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            'X-XSRF-TOKEN': ambilXsrf(),
+        },
+        body: JSON.stringify({ filename: file.name }),
+    });
+
+    // Disk publik lokal (dev) belum tentu S3: pakai unggah multipart biasa.
+    if (!res.ok) return null;
+
+    const data = await res.json();
+    const put = await fetch(data.url, {
+        method: 'PUT',
+        headers: data.headers ?? { 'Content-Type': 'application/pdf' },
+        body: file,
+    });
+
+    if (!put.ok) {
+        throw new Error(`Gagal mengunggah PDF ke penyimpanan (HTTP ${put.status}).`);
+    }
+
+    return data.path;
+}
+
+async function simpan() {
+    const file = form.file;
+
+    if (file) {
+        mengunggah.value = true;
+
+        try {
+            const path = await unggahLangsung(file);
+
+            if (path) {
+                form.uploaded_path = path;
+                form.file = null;
+            }
+        } catch (e) {
+            mengunggah.value = false;
+            alert(e.message);
+
+            return;
+        }
+
+        mengunggah.value = false;
+    }
+
     const opsi = {
         preserveScroll: true,
         forceFormData: true,
@@ -217,8 +277,8 @@ function indeksUlang(item) {
                 </div>
 
                 <div class="mt-8 flex flex-wrap items-center gap-3 border-t border-slate-200 pt-6">
-                    <button type="submit" class="btn-primary btn-sm" :disabled="form.processing">
-                        {{ form.processing ? 'Mengindeks…' : 'Simpan' }}
+                    <button type="submit" class="btn-primary btn-sm" :disabled="form.processing || mengunggah">
+                        {{ mengunggah ? 'Mengunggah PDF…' : form.processing ? 'Mengindeks…' : 'Simpan' }}
                     </button>
                     <button type="button" class="btn-ghost btn-sm" @click="batal">Batal</button>
                     <p v-if="form.progress" class="text-caption text-slate-500">

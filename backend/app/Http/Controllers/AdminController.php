@@ -14,6 +14,8 @@ use App\Models\Regulation;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\RegulationIndexer;
+use Aws\S3\S3Client;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -451,8 +453,8 @@ class AdminController extends Controller
 
         AuditLog::record('regulation.update', $regulation, ['status' => $regulation->status]);
 
-        // pake terus indeks RAG lama kecuali kalo admin upload PDF baru //
-        if (! $request->hasFile('file')) {
+        // pake terus indeks lama kecuali kalo admin upload PDF baru //
+        if (! $request->hasFile('file') && ! $request->filled('uploaded_path')) {
             return back()->with('success', 'Perubahan kebijakan tersimpan.');
         }
 
@@ -506,28 +508,82 @@ class AdminController extends Controller
         return back()->with('success', 'Kebijakan dihapus.');
     }
 
-    // simpen file PDF dulu ke publik; kalo RAG gagal tetep lanjut biar PDF-nya ga ilang //
+    // bikin presigned URL supaya browser upload PDF langsung ke Supabase Storage (batas body Vercel 4,5 MB) //
+    public function uploadUrl(Request $request): JsonResponse
+    {
+        $request->validate([
+            'filename' => ['required', 'string', 'max:255'],
+        ]);
+
+        $config = config('filesystems.disks.public');
+
+        if (($config['driver'] ?? '') !== 's3') {
+            return response()->json(['message' => 'Unggah langsung hanya tersedia saat disk publik memakai S3.'], 422);
+        }
+
+        $client = new S3Client([
+            'version' => 'latest',
+            'region' => $config['region'],
+            'endpoint' => $config['endpoint'],
+            'use_path_style_endpoint' => (bool) ($config['use_path_style_endpoint'] ?? false),
+            'credentials' => ['key' => $config['key'], 'secret' => $config['secret']],
+        ]);
+
+        $path = 'kebijakan/'.Str::uuid().'.pdf';
+        $command = $client->getCommand('PutObject', [
+            'Bucket' => $config['bucket'],
+            'Key' => $path,
+            'ContentType' => 'application/pdf',
+        ]);
+
+        $url = (string) $client->createPresignedRequest($command, '+15 minutes')->getUri();
+
+        return response()->json([
+            'path' => $path,
+            'url' => $url,
+            'headers' => ['Content-Type' => 'application/pdf'],
+        ]);
+    }
+
+    // simpen file PDF ke disk publik (langsung dari browser lewat presigned URL atau multipart biasa) //
     private function storePdf(Regulation $regulation, Request $request, RegulationIndexer $indexer): ?string
     {
         $file = $request->file('file');
+        $uploaded = (string) $request->input('uploaded_path', '');
 
-        if ($file === null) {
+        if ($file === null && $uploaded === '') {
             return null;
         }
 
-        if ($regulation->file_path) {
-            Storage::disk('public')->delete($regulation->file_path);
+        $disk = Storage::disk('public');
+
+        if ($file !== null) {
+            if ($regulation->file_path) {
+                $disk->delete($regulation->file_path);
+            }
+
+            $path = $file->storeAs('kebijakan', $regulation->slug.'.pdf', 'public');
+
+            if ($path === false) {
+                return 'Gagal menyimpan berkas PDF ke penyimpanan.';
+            }
+
+            $regulation->update(['file_path' => $path, 'file_size' => (int) $file->getSize()]);
+            $content = (string) file_get_contents($file->getRealPath());
+        } else {
+            if (! $disk->exists($uploaded)) {
+                return 'Berkas PDF belum terunggah ke penyimpanan.';
+            }
+
+            if ($regulation->file_path && $regulation->file_path !== $uploaded) {
+                $disk->delete($regulation->file_path);
+            }
+
+            $regulation->update(['file_path' => $uploaded, 'file_size' => (int) ($disk->size($uploaded) ?? 0)]);
+            $content = (string) $disk->get($uploaded);
         }
 
-        $path = $file->storeAs('kebijakan', $regulation->slug.'.pdf', 'public');
-
-        if ($path === false) {
-            return 'Gagal menyimpan berkas PDF ke penyimpanan.';
-        }
-
-        $regulation->update(['file_path' => $path, 'file_size' => (int) $file->getSize()]);
-
-        return $this->index($regulation, (string) file_get_contents($file->getRealPath()), $indexer);
+        return $this->index($regulation, $content, $indexer);
     }
 
     // balikin null kalo sukses diekstrak ke regulation_chunks, atau teks pesan errornya kalo gagal //
@@ -556,11 +612,12 @@ class AdminController extends Controller
             'slug' => ['nullable', 'string', 'max:160', 'alpha_dash'],
             'category' => ['nullable', 'string', 'max:60'],
             'excerpt' => ['nullable', 'string', 'max:300'],
-            'file' => [$regulation?->file_path ? 'nullable' : 'required', 'file', 'mimes:pdf', 'max:20480'],
+            'file' => [($regulation?->file_path !== null || $request->filled('uploaded_path')) ? 'nullable' : 'required', 'file', 'mimes:pdf', 'max:20480'],
+            'uploaded_path' => ['nullable', 'string', 'regex:#^kebijakan/[A-Za-z0-9_-]+\.pdf$#'],
             'status' => ['required', 'in:draft,published'],
         ]);
 
-        unset($data['file']);
+        unset($data['file'], $data['uploaded_path']);
 
         // samain format huruf kategori biar "perizinan" & "Perizinan" ga kepecah jadi dua filter //
         if (array_key_exists('category', $data)) {

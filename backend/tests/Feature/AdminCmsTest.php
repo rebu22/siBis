@@ -118,6 +118,36 @@ class AdminCmsTest extends TestCase
             ->has('regulations.data', 1));
     }
 
+    public function test_pdf_yang_diunggah_langsung_ke_storage_diekstrak_dari_path(): void
+    {
+        Storage::fake('public');
+        $path = 'kebijakan/unggah-langsung.pdf';
+        Storage::disk('public')->put($path, FakePdf::make(FakePdf::text()));
+
+        $this->actingAs($this->admin())->post('/admin/kebijakan', [
+            'title' => 'Unggah Langsung',
+            'status' => 'published',
+            'uploaded_path' => $path,
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $regulation = Regulation::firstOrFail();
+
+        $this->assertSame($path, $regulation->file_path);
+        $this->assertNotNull($regulation->rag_doc_id);
+        $this->assertDatabaseHas('regulation_chunks', ['doc_id' => $regulation->rag_doc_id]);
+    }
+
+    public function test_path_unggahan_langsung_di_luar_folder_kebijakan_ditolak(): void
+    {
+        Storage::fake('public');
+
+        $this->actingAs($this->admin())->post('/admin/kebijakan', [
+            'title' => 'Path Aneh',
+            'status' => 'published',
+            'uploaded_path' => '../.env',
+        ])->assertSessionHasErrors('uploaded_path');
+    }
+
     public function test_hanya_pdf_yang_diterima_dan_pdf_pindai_tidak_jadi_galat_500(): void
     {
         Storage::fake('public');
