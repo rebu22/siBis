@@ -24,16 +24,16 @@ class RegulationIndexer
     public const TOP_K = 4;
 
     /**
-     * Baca PDF, potong teksnya, dan simpan ke database.
+     * Baca isi berkas PDF, potong teksnya, dan simpan ke database.
      * Potongan lama dihapus sesudah yang baru siap (semua dalam satu transaksi).
      *
      * @return int jumlah potongan yang tersimpan
      *
      * @throws \RuntimeException saat PDF korup atau tidak memuat teks
      */
-    public function index(Regulation $regulation, string $pdfPath, string $url): int
+    public function index(Regulation $regulation, string $pdfContent, string $url): int
     {
-        $chunks = $this->chunks($this->extract($pdfPath));
+        $chunks = $this->chunks($this->extract($pdfContent));
 
         if ($chunks === []) {
             throw new \RuntimeException('PDF tidak memuat teks yang bisa dibaca (hasil pindai?).');
@@ -136,10 +136,10 @@ class RegulationIndexer
     }
 
     /** @return string teks mentah dari PDF */
-    private function extract(string $path): string
+    private function extract(string $content): string
     {
         try {
-            return (new Parser)->parseFile($path)->getText();
+            return (new Parser)->parseContent($content)->getText();
         } catch (\Throwable) {
             throw new \RuntimeException('PDF tidak bisa dibaca.');
         }

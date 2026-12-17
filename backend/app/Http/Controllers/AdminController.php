@@ -16,7 +16,6 @@ use App\Models\User;
 use App\Services\RegulationIndexer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -471,15 +470,14 @@ class AdminController extends Controller
             return back()->with('error', 'Kebijakan ini belum punya PDF.');
         }
 
-        $path = Storage::disk('public')->path($regulation->file_path);
+        $disk = Storage::disk('public');
 
-        if (! is_file($path)) {
+        if (! $disk->exists($regulation->file_path)) {
             return back()->with('error', 'Berkas PDF-nya tidak ada di penyimpanan. Unggah ulang lewat tombol Ubah.');
         }
 
-        // bungkus file lama jadi UploadedFile biar bisa dipakai ulang fungsi index() //
-        $file = new UploadedFile($path, basename($path), 'application/pdf', null, true);
-        $sebab = $this->index($regulation, $file, $indexer);
+        // ambil isi berkas dari disk (lokal atau Supabase Storage), lalu ekstrak ulang //
+        $sebab = $this->index($regulation, (string) $disk->get($regulation->file_path), $indexer);
 
         if ($sebab === null) {
             AuditLog::record('regulation.reindex', $regulation);
@@ -522,18 +520,23 @@ class AdminController extends Controller
         }
 
         $path = $file->storeAs('kebijakan', $regulation->slug.'.pdf', 'public');
+
+        if ($path === false) {
+            return 'Gagal menyimpan berkas PDF ke penyimpanan.';
+        }
+
         $regulation->update(['file_path' => $path, 'file_size' => (int) $file->getSize()]);
 
-        return $this->index($regulation, $file, $indexer);
+        return $this->index($regulation, (string) file_get_contents($file->getRealPath()), $indexer);
     }
 
     // balikin null kalo sukses diekstrak ke regulation_chunks, atau teks pesan errornya kalo gagal //
-    private function index(Regulation $regulation, UploadedFile $file, RegulationIndexer $indexer): ?string
+    private function index(Regulation $regulation, string $pdfContent, RegulationIndexer $indexer): ?string
     {
         try {
             $indexer->index(
                 $regulation,
-                (string) $file->getRealPath(),
+                $pdfContent,
                 route('regulations.show', $regulation->slug),
             );
         } catch (\RuntimeException $e) {
