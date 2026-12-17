@@ -30,20 +30,26 @@ class SecurityHeaders
         ];
 
         if (! (app()->environment('local') && file_exists(public_path('hot')))) {
-            // Upload PDF langsung ke Supabase Storage (presigned URL) butuh host itu di connect-src.
-            $connect = "'self'";
-            $endpoint = config('filesystems.disks.public.endpoint');
+            // Upload PDF ke Supabase Storage (presigned URL) butuh host di connect-src,
+            // dan pratinjau PDF (iframe) butuh host yang sama di frame-src.
+            $external = [];
 
-            if (is_string($endpoint) && $endpoint !== '') {
-                $parts = parse_url($endpoint);
+            foreach ([config('filesystems.disks.public.endpoint'), config('filesystems.disks.public.url')] as $url) {
+                if (is_string($url) && $url !== '') {
+                    $parts = parse_url($url);
 
-                if (! empty($parts['scheme']) && ! empty($parts['host'])) {
-                    $connect .= ' '.$parts['scheme'].'://'.$parts['host'];
+                    if (! empty($parts['scheme']) && ! empty($parts['host'])) {
+                        $external[] = $parts['scheme'].'://'.$parts['host'];
+                    }
                 }
             }
 
+            $extra = $external ? ' '.implode(' ', array_unique($external)) : '';
+            $connect = "'self'{$extra}";
+
             $headers['Content-Security-Policy'] = "default-src 'self'; img-src 'self' data:; "
                 ."style-src 'self' 'unsafe-inline'; script-src 'self' 'nonce-{$nonce}'; connect-src {$connect}; "
+                ."frame-src 'self'{$extra}; "
                 ."frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
         }
 
