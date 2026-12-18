@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Support/GuestQuota.php
+// Peran  : Mengatur kuota harian tamu tanpa akun.
+// Alur   : Mode tamu: 5 pertanyaan/hari.
+// ============================================================
+
 namespace App\Support;
 
 use Illuminate\Http\Request;

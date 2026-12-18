@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Admin/Messages.vue
+     Peran  : Kotak masuk pesan pengguna untuk admin.
+     Alur   : Kanal bantuan sisi admin.
+     ============================================================ -->
+
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, router } from '@inertiajs/vue3';

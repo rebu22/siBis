@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Layouts/GuestLayout.vue
+     Peran  : Layout halaman autentikasi (login/register/reset).
+     Alur   : Alur auth tampilan publik.
+     ============================================================ -->
+
 <script setup>
 import { Link } from '@inertiajs/vue3';
 

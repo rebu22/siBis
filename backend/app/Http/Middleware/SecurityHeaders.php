@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Http/Middleware/SecurityHeaders.php
+// Peran  : Menambahkan header keamanan, CSP nonce, dan HSTS.
+// Alur   : Keamanan transport dan browser (NFR).
+// ============================================================
+
 namespace App\Http\Middleware;
 
 use Closure;

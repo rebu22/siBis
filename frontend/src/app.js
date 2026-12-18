@@ -1,3 +1,9 @@
+// ============================================================
+// File   : frontend/src/app.js
+// Peran  : Bootstrap aplikasi Vue + Inertia.
+// Alur   : Titik masuk seluruh antarmuka.
+// ============================================================
+
 import './css/app.css';
 
 import { createInertiaApp } from '@inertiajs/vue3';

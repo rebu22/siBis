@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Http/Controllers/ProfileController.php
+// Peran  : Mengelola tampilan profil, pembaruan data, dan penghapusan akun.
+// Alur   : Pengaturan akun dan privasi pengguna.
+// ============================================================
+
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;

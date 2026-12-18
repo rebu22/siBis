@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/config/services.php
+// Peran  : Konfigurasi kredensial layanan eksternal: LLM dan Midtrans.
+// Alur   : Sistematis pembayaran Midtrans (server/client key, harga, durasi) dan AI (endpoint LLM).
+// ============================================================
+
 return [
 
     /*

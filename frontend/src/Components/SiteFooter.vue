@@ -1,4 +1,11 @@
+<!-- ============================================================
+     File   : frontend/src/Components/SiteFooter.vue
+     Peran  : Footer adaptif yang menampilkan tautan dan kontak sesuai peran pengguna.
+     Alur   : Footer adaptif: pengunjung/user/admin; kontak email dan nomor admin.
+     ============================================================ -->
+
 <script setup>
+// [Footer adaptif] tautan dan kontak menyesuaikan peran pengunjung, pengguna, atau admin.
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 

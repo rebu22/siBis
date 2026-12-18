@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Models/Transaction.php
+// Peran  : Model transaksi pembayaran paket premium.
+// Alur   : Sistematis pembayaran Midtrans: status order, metode, dan respons mentah.
+// ============================================================
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;

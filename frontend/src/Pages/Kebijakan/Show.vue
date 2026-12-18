@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Kebijakan/Show.vue
+     Peran  : Detail kebijakan PDF beserta pratinjau.
+     Alur   : Perpustakaan regulasi publik.
+     ============================================================ -->
+
 <script setup>
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';

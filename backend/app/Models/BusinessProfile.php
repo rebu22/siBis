@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Models/BusinessProfile.php
+// Peran  : Model profil usaha milik pengguna.
+// Alur   : Data usaha pengguna dari registrasi.
+// ============================================================
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;

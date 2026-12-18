@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Admin/Users.vue
+     Peran  : Halaman admin untuk memantau pengguna dan kuota.
+     Alur   : Ringkasan pengguna; admin dihitung sebagai Premium.
+     ============================================================ -->
+
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, router } from '@inertiajs/vue3';

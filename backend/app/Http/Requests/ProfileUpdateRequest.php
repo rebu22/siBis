@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Http/Requests/ProfileUpdateRequest.php
+// Peran  : Memvalidasi pembaruan nama dan email profil.
+// Alur   : Pengaturan akun.
+// ============================================================
+
 namespace App\Http\Requests;
 
 use App\Models\User;

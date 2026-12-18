@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Models/ContactMessage.php
+// Peran  : Model pesan pengguna ke admin.
+// Alur   : Kanal bantuan.
+// ============================================================
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;

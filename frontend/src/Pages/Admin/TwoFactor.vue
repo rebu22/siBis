@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Admin/TwoFactor.vue
+     Peran  : Halaman verifikasi OTP admin.
+     Alur   : Keamanan area admin (2FA).
+     ============================================================ -->
+
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import InputError from '@/Components/InputError.vue';

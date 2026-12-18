@@ -1,3 +1,9 @@
+/* ============================================================
+   File   : frontend/src/css/app.css
+   Peran  : Gaya global, font self-hosted, dan komponen Tailwind.
+   Alur   : Tampilan konsisten seluruh aplikasi.
+   ============================================================ */
+
 /* Plus Jakarta Sans (prompt.txt) = satu-satunya font di sistem. Self-hosted lewat
    @fontsource-variable supaya tidak melanggar CSP `default-src 'self'`. */
 @import '@fontsource-variable/plus-jakarta-sans';

@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Http/Middleware/GuestToken.php
+// Peran  : Membuat/membaca cookie identitas tamu untuk kuota dan riwayat.
+// Alur   : Mode tamu (kuota 5/hari, riwayat berbasis cookie).
+// ============================================================
+
 namespace App\Http\Middleware;
 
 use Closure;

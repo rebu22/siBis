@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Models/Regulation.php
+// Peran  : Model metadata kebijakan PDF dan scope pencariannya.
+// Alur   : Perpustakaan regulasi + bahan referensi AI.
+// ============================================================
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;

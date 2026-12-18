@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Http/Controllers/Auth/RegistrationVerificationController.php
+// Peran  : Memverifikasi kode OTP registrasi dan mengaktifkan email pengguna.
+// Alur   : Registrasi + verifikasi email berbasis OTP.
+// ============================================================
+
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;

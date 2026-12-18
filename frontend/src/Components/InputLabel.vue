@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Components/InputLabel.vue
+     Peran  : Label untuk field input.
+     Alur   : Komponen UI dasar.
+     ============================================================ -->
+
 <script setup>
 defineProps({
     value: {

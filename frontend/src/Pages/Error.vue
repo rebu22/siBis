@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Error.vue
+     Peran  : Halaman galat yang konsisten dengan tema aplikasi.
+     Alur   : Penanganan error UI.
+     ============================================================ -->
+
 <script setup>
 import { Head, Link } from '@inertiajs/vue3';
 

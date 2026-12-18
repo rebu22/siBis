@@ -1,4 +1,11 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Admin/Transactions.vue
+     Peran  : Halaman monitoring transaksi dan pendapatan premium.
+     Alur   : Sistematis pembayaran Midtrans: ringkasan transaksi, status, dan pembeli.
+     ============================================================ -->
+
 <script setup>
+// [Sistematis pembayaran Midtrans] admin memantau transaksi, status pembayaran, dan pendapatan lunas.
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 

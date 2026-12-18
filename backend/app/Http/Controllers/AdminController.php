@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Http/Controllers/AdminController.php
+// Peran  : Mengatur seluruh halaman admin: dasbor, OTP, pengguna, konten, laporan, pesan, pembayaran, dan audit.
+// Alur   : Area admin; termasuk monitoring pembayaran Midtrans dan kuota admin.
+// ============================================================
+
 namespace App\Http\Controllers;
 
 use App\Models\AnswerReport;

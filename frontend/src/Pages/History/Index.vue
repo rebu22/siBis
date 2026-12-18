@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/History/Index.vue
+     Peran  : Daftar riwayat konsultasi pengguna/tamu.
+     Alur   : Riwayat konsultasi AI.
+     ============================================================ -->
+
 <script setup>
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import { Head, Link, router } from '@inertiajs/vue3';

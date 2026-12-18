@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Mail/OtpCodeMail.php
+// Peran  : Menyusun email berisi kode OTP.
+// Alur   : Registrasi + verifikasi email berbasis OTP.
+// ============================================================
+
 namespace App\Mail;
 
 use Illuminate\Bus\Queueable;

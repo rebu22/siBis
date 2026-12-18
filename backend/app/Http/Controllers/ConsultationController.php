@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Http/Controllers/ConsultationController.php
+// Peran  : Mengelola konsultasi AI, riwayat, penilaian, dan laporan jawaban.
+// Alur   : AI: penyesuaian jawaban di sini (jawaban, sumber, penolakan, riwayat, kuota).
+// ============================================================
+
 namespace App\Http\Controllers;
 
 use App\Models\AnswerRating;
@@ -56,6 +62,7 @@ class ConsultationController extends Controller
     }
 
     /** UC-07 langkah 2: simpan pertanyaan, panggil LLM, simpan jawaban + referensinya. */
+    // [AI: penyesuaian jawaban di sini] simpan pertanyaan, panggil RagClient, simpan jawaban/sumber, dan potong kuota hanya untuk jawaban valid.
     public function ask(Request $request, RagClient $rag): RedirectResponse
     {
         $user = $request->user();
@@ -214,6 +221,7 @@ class ConsultationController extends Controller
     }
 
     /** @return array<int, array<string, mixed>> */
+    // [AI: penyesuaian jawaban di sini] riwayat lama non-regulasi ditampilkan sebagai penolakan tanpa sumber.
     private function thread(ChatSession $session, array $actor): array
     {
         $messages = $session->messages()->with('ratings')->get();

@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Auth/Login.vue
+     Peran  : Halaman login pengguna/admin.
+     Alur   : Alur autentikasi.
+     ============================================================ -->
+
 <script setup>
 import Checkbox from '@/Components/Checkbox.vue';
 import GuestLayout from '@/Layouts/GuestLayout.vue';

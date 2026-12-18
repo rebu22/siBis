@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Auth/ResetPassword.vue
+     Peran  : Halaman reset password dengan token.
+     Alur   : Alur pemulihan akun.
+     ============================================================ -->
+
 <script setup>
 import GuestLayout from '@/Layouts/GuestLayout.vue';
 import InputError from '@/Components/InputError.vue';

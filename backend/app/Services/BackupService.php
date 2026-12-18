@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Services/BackupService.php
+// Peran  : Logika pembuatan, penyimpanan, dan pemangkasan backup.
+// Alur   : Operasional backup harian.
+// ============================================================
+
 namespace App\Services;
 
 use Illuminate\Support\Facades\DB;

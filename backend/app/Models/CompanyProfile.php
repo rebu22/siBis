@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Models/CompanyProfile.php
+// Peran  : Model konten profil perusahaan yang dikelola admin.
+// Alur   : CMS profil perusahaan.
+// ============================================================
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;

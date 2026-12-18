@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Models/AnswerRating.php
+// Peran  : Model nilai/rating untuk jawaban AI.
+// Alur   : Umpan balik kualitas jawaban AI.
+// ============================================================
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;

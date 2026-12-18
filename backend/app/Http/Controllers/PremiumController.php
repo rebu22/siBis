@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Http/Controllers/PremiumController.php
+// Peran  : Mengatur halaman paket premium, checkout, status pembayaran, dan webhook.
+// Alur   : Sistematis pembayaran Midtrans: checkout -> Snap -> status/webhook -> aktivasi premium.
+// ============================================================
+
 namespace App\Http\Controllers;
 
 use App\Models\Transaction;
@@ -68,6 +74,7 @@ class PremiumController extends Controller
 
     // fungsi checkout(): gunanya buat bikin tagihan baru di database terus ngarahin user ke halaman pembayaran Midtrans //
     // pake tipe balikan umum biar aman buat pindah halaman luar dari tampilan Vue maupun browser biasa (SymfonyResponse) //
+    // [Sistematis pembayaran Midtrans] checkout: buat transaksi pending lalu arahkan ke halaman Snap.
     public function checkout(Request $request, MidtransService $midtrans): SymfonyResponse
     {
         // cegah user yang paket premiumnya masih aktif biar ga bisa bayar dobel (active plan guard) //
@@ -156,6 +163,7 @@ class PremiumController extends Controller
     }
 
     // fungsi finish(): gunanya buat nanya langsung status lunas ke server Midtrans pas user balik ke aplikasi habis bayar (polling fallback) //
+    // [Sistematis pembayaran Midtrans] finish: cek status terakhir ke Midtrans saat user kembali dari halaman bayar.
     public function finish(Request $request, MidtransService $midtrans): RedirectResponse
     {
         $orderId = (string) $request->query('order_id', '');
@@ -185,6 +193,7 @@ class PremiumController extends Controller
     }
 
     // fungsi notification(): gunanya buat nerima laporan otomatis dari server Midtrans pas user selesai bayar walaupun user udah tutup browser (webhook endpoint) //
+    // [Sistematis pembayaran Midtrans] webhook: terima notifikasi Midtrans, verifikasi signature, lalu sinkronkan order.
     public function notification(Request $request, MidtransService $midtrans): JsonResponse
     {
         try {

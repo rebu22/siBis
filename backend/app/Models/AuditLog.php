@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Models/AuditLog.php
+// Peran  : Model jejak audit perubahan konten dan aksi admin.
+// Alur   : Audit log metadata.
+// ============================================================
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;

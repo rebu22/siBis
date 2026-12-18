@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Support/Bug.vue
+     Peran  : Form laporan bug dengan unggah screenshot.
+     Alur   : Kanal bantuan.
+     ============================================================ -->
+
 <script setup>
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import InputError from '@/Components/InputError.vue';

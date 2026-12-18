@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Layouts/AuthenticatedLayout.vue
+     Peran  : Layout untuk halaman pengguna login dan admin.
+     Alur   : Navigasi sesuai peran + footer adaptif.
+     ============================================================ -->
+
 <script setup>
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';

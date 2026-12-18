@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/routes/auth.php
+// Peran  : Daftar route autentikasi, reset password, dan verifikasi email.
+// Alur   : Alur auth + verifikasi OTP registrasi.
+// ============================================================
+
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\NewPasswordController;

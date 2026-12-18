@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Http/Controllers/Auth/ConfirmablePasswordController.php
+// Peran  : Meminta konfirmasi password sebelum aksi sensitif.
+// Alur   : Keamanan akun pada alur autentikasi.
+// ============================================================
+
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;

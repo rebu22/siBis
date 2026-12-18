@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Http/Controllers/Auth/PasswordResetLinkController.php
+// Peran  : Mengirim tautan reset password ke email pengguna.
+// Alur   : Pemulihan akun.
+// ============================================================
+
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;

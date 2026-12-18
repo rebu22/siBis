@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Services/PiiFilter.php
+// Peran  : Meredaksi data pribadi sebelum teks dikirim ke LLM.
+// Alur   : AI: penyesuaian jawaban di sini dimulai dari input yang aman (PII).
+// ============================================================
+
 namespace App\Services;
 
 /**

@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Auth/ConfirmPassword.vue
+     Peran  : Halaman konfirmasi password.
+     Alur   : Alur autentikasi.
+     ============================================================ -->
+
 <script setup>
 import GuestLayout from '@/Layouts/GuestLayout.vue';
 import InputError from '@/Components/InputError.vue';

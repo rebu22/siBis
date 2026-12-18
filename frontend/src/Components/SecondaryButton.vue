@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Components/SecondaryButton.vue
+     Peran  : Tombol aksi sekunder.
+     Alur   : Komponen UI dasar.
+     ============================================================ -->
+
 <script setup>
 defineProps({
     type: {

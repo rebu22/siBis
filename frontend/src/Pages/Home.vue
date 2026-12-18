@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Home.vue
+     Peran  : Beranda publik dengan profil singkat, kebijakan terbaru, dan info premium.
+     Alur   : Halaman publik + info paket Midtrans.
+     ============================================================ -->
+
 <script setup>
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';

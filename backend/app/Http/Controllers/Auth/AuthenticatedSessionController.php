@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Http/Controllers/Auth/AuthenticatedSessionController.php
+// Peran  : Menangani login dan logout pengguna/admin.
+// Alur   : Autentikasi sesi dan regenerasi session.
+// ============================================================
+
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;

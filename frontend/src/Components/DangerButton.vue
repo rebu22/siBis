@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Components/DangerButton.vue
+     Peran  : Tombol aksi berisiko seperti hapus.
+     Alur   : Komponen UI dasar.
+     ============================================================ -->
+
 <template>
     <!-- Aksi hapus: netral secara default, merah hanya saat hover (prompt: hindari merah menyala). -->
     <button

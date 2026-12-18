@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Models/AnswerReport.php
+// Peran  : Model laporan ketidakakuratan jawaban AI.
+// Alur   : Umpan balik dan moderasi jawaban AI.
+// ============================================================
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;

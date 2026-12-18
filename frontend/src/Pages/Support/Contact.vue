@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Support/Contact.vue
+     Peran  : Form pesan langsung ke admin.
+     Alur   : Kanal bantuan.
+     ============================================================ -->
+
 <script setup>
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import InputError from '@/Components/InputError.vue';

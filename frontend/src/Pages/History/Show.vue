@@ -1,4 +1,11 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/History/Show.vue
+     Peran  : Tampilan detail percakapan dan sumber jawaban.
+     Alur   : AI: penyesuaian jawaban di riwayat (penolakan tanpa sumber untuk pertanyaan non-regulasi).
+     ============================================================ -->
+
 <script setup>
+// [AI: penyesuaian jawaban di sini] riwayat menampilkan jawaban bersih; pertanyaan non-regulasi tampil sebagai penolakan tanpa sumber.
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import { Head, router } from '@inertiajs/vue3';
 

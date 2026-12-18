@@ -1,4 +1,11 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Premium/Premium.vue
+     Peran  : Halaman paket premium, status aktif, tagihan pending, dan riwayat transaksi.
+     Alur   : Sistematis pembayaran Midtrans: tombol bayar memanggil checkout Snap.
+     ============================================================ -->
+
 <script setup>
+// [Sistematis pembayaran Midtrans] halaman menampilkan paket, kuota, tagihan pending, dan memanggil checkout Snap.
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';

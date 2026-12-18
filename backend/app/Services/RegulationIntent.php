@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Services/RegulationIntent.php
+// Peran  : Mengklasifikasikan apakah pertanyaan membahas regulasi/hukum bisnis.
+// Alur   : AI: penyesuaian jawaban di sini (gerbang referensi dan penolakan di luar cakupan).
+// ============================================================
+
 namespace App\Services;
 
 /**
@@ -64,6 +70,7 @@ class RegulationIntent
         'liability', 'liable', 'register', 'registration',
     ];
 
+    // [AI: penyesuaian jawaban di sini] gerbang ini menentukan apakah pertanyaan layak mendapat referensi regulasi.
     public static function matches(string $question): bool
     {
         $tokens = self::tokens($question);

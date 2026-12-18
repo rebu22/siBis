@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/routes/web.php
+// Peran  : Daftar route utama web, admin, konsultasi, premium, dan webhook Midtrans.
+// Alur   : Sistematis pembayaran Midtrans (webhook), AI konsultasi, auth, dan area admin.
+// ============================================================
+
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\ConsultationController;
 use App\Http\Controllers\HomeController;

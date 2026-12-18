@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Http/Requests/Auth/LoginRequest.php
+// Peran  : Memvalidasi kredensial login dan menerapkan rate limit.
+// Alur   : Autentikasi aman.
+// ============================================================
+
 namespace App\Http\Requests\Auth;
 
 use Illuminate\Auth\Events\Lockout;

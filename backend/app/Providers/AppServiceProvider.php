@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Providers/AppServiceProvider.php
+// Peran  : Mendaftarkan konfigurasi global dan rate limiter aplikasi.
+// Alur   : Konfigurasi layanan backend.
+// ============================================================
+
 namespace App\Providers;
 
 use Illuminate\Cache\RateLimiting\Limit;

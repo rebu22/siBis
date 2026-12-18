@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Services/RegulationIndexer.php
+// Peran  : Mengindeks, mencari, dan menghapus potongan dokumen kebijakan PDF.
+// Alur   : AI: penyediaan konteks regulasi untuk jawaban.
+// ============================================================
+
 namespace App\Services;
 
 use App\Models\Regulation;

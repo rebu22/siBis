@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Models/User.php
+// Peran  : Model akun pengguna, admin, paket aktif, dan kuota harian.
+// Alur   : Admin otomatis Premium dengan kuota 100/hari; kuota Free 5/hari.
+// ============================================================
+
 namespace App\Models;
 
 use Database\Factories\UserFactory;
@@ -47,6 +53,7 @@ class User extends Authenticatable implements MustVerifyEmail
      * `premium_until` null dianggap aktif tanpa batas (akun lama/seed admin).
      * Admin selalu berstatus premium agar kuota penuhnya 100/hari.
      */
+    // [Admin premium & kuota] Admin otomatis dianggap Premium tanpa menunggu masa aktif.
     public function hasActivePremium(): bool
     {
         if ($this->isAdmin()) {
@@ -73,6 +80,7 @@ class User extends Authenticatable implements MustVerifyEmail
         ])->save();
     }
 
+    // [Admin premium & kuota] Admin mendapat kuota 100/hari; user Free 5/hari, Premium 100/hari.
     public function dailyQuota(): int
     {
         return self::DAILY_QUOTA[$this->effectivePlan()] ?? self::DAILY_QUOTA['free'];

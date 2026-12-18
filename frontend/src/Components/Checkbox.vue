@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Components/Checkbox.vue
+     Peran  : Komponen checkbox yang kompatibel dengan v-model.
+     Alur   : Komponen UI dasar.
+     ============================================================ -->
+
 <script setup>
 import { computed } from 'vue';
 

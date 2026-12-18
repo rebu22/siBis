@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Admin/Audit.vue
+     Peran  : Halaman jejak audit admin.
+     Alur   : Area admin: audit log.
+     ============================================================ -->
+
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, router } from '@inertiajs/vue3';

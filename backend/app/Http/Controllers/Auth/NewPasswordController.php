@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Http/Controllers/Auth/NewPasswordController.php
+// Peran  : Memproses reset password dari token email.
+// Alur   : Pemulihan akun.
+// ============================================================
+
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;

@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Profile/Edit.vue
+     Peran  : Halaman pengaturan profil pengguna.
+     Alur   : Pengaturan akun.
+     ============================================================ -->
+
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import DeleteUserForm from './Partials/DeleteUserForm.vue';

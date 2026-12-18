@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Profile/Partials/DeleteUserForm.vue
+     Peran  : Form penghapusan akun beserta konfirmasi password.
+     Alur   : Pengaturan akun dan privasi.
+     ============================================================ -->
+
 <script setup>
 import DangerButton from '@/Components/DangerButton.vue';
 import InputError from '@/Components/InputError.vue';

@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Admin/Reports.vue
+     Peran  : Halaman admin untuk meninjau laporan jawaban AI.
+     Alur   : Moderasi kualitas jawaban AI.
+     ============================================================ -->
+
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, router } from '@inertiajs/vue3';

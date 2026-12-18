@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Models/ChatMessage.php
+// Peran  : Model pesan konsultasi (pertanyaan, jawaban, sumber, status degraded).
+// Alur   : AI: penyimpanan jawaban dan referensi regulasi.
+// ============================================================
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;

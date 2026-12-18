@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Http/Controllers/Auth/RegisteredUserController.php
+// Peran  : Mendaftarkan akun baru, membuat profil usaha, dan mengirim OTP verifikasi email.
+// Alur   : Registrasi + verifikasi email berbasis OTP.
+// ============================================================
+
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;

@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Admin/Regulations.vue
+     Peran  : Kelola unggah/ubah/hapus kebijakan PDF dan reindex.
+     Alur   : CMS regulasi + bahan referensi AI.
+     ============================================================ -->
+
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import InputError from '@/Components/InputError.vue';

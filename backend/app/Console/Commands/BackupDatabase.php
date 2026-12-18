@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Console/Commands/BackupDatabase.php
+// Peran  : Menjalankan backup database harian dan memangkas backup lama.
+// Alur   : Operasional backup harian (NFR-24).
+// ============================================================
+
 namespace App\Console\Commands;
 
 use App\Services\BackupService;

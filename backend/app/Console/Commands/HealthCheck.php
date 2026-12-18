@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Console/Commands/HealthCheck.php
+// Peran  : Memeriksa kesehatan database dan layanan AI/RAG.
+// Alur   : Operasional health check dan alerting (NFR-20).
+// ============================================================
+
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;

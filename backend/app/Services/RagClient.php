@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Services/RagClient.php
+// Peran  : Klien LLM/retrieval untuk pertanyaan, penolakan di luar cakupan, dan pembersihan jawaban.
+// Alur   : AI: penyesuaian jawaban di sini (intent, prompt, sumber, plain text, jawaban fallback).
+// ============================================================
+
 namespace App\Services;
 
 use App\Models\ChatMessage;
@@ -38,6 +44,7 @@ class RagClient
 
     /** @param  iterable<int, ChatMessage>  $history  pesan sebelum pertanyaan baru
      *  @return array{answer: string, sources: array<int, array<string, mixed>>, degraded: bool, rejected?: bool} */
+    // [AI: penyesuaian jawaban di sini] gerbang regulasi, ambil konteks, panggil LLM, lalu bersihkan jawaban.
     public function ask(string $question, iterable $history = []): array
     {
         $mulai = microtime(true);
@@ -213,6 +220,7 @@ class RagClient
      * @param  array<int, array<string, string>>  $sources
      * @return array<int, array{role: string, content: string}>
      */
+    // [AI: penyesuaian jawaban di sini] susun prompt: identitas asisten, aturan referensi, konteks, dan riwayat.
     private function messages(string $question, iterable $history, array $sources): array
     {
         $context = collect($sources)
@@ -251,6 +259,7 @@ class RagClient
     }
 
     /** Buang penanda Markdown agar jawaban tampil polos seperti teks yang dikirim model. */
+    // [AI: penyesuaian jawaban di sini] ubah output LLM menjadi teks polos tanpa penanda Markdown.
     public static function plainText(string $text): string
     {
         $text = preg_replace('/^(\s*)\*\s+/mu', '$1- ', $text) ?? $text;

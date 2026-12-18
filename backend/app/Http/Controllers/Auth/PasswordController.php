@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Http/Controllers/Auth/PasswordController.php
+// Peran  : Memproses perubahan password akun yang sedang login.
+// Alur   : Keamanan akun pada halaman profil.
+// ============================================================
+
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;

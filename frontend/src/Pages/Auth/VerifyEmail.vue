@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Auth/VerifyEmail.vue
+     Peran  : Halaman verifikasi email dengan kode OTP.
+     Alur   : Registrasi + verifikasi email OTP.
+     ============================================================ -->
+
 <script setup>
 import GuestLayout from '@/Layouts/GuestLayout.vue';
 import InputError from '@/Components/InputError.vue';

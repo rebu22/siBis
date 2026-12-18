@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Admin/BugReports.vue
+     Peran  : Halaman admin untuk menindaklanjuti laporan bug.
+     Alur   : Kanal bantuan sisi admin.
+     ============================================================ -->
+
 <script setup>
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link, router } from '@inertiajs/vue3';

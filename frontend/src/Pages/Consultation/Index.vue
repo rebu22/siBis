@@ -1,4 +1,11 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Consultation/Index.vue
+     Peran  : Halaman konsultasi AI: kirim pertanyaan, tampilkan jawaban/sumber/penolakan, rating, dan laporan.
+     Alur   : AI: penyesuaian jawaban di sini (tampilan jawaban, referensi, dan mode tamu/akun).
+     ============================================================ -->
+
 <script setup>
+// [AI: penyesuaian jawaban di sini] tampilan jawaban, sumber referensi, penolakan di luar cakupan, rating, dan laporan.
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import InputError from '@/Components/InputError.vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';

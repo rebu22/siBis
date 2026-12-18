@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Models/OtpCode.php
+// Peran  : Model kode OTP (disimpan sebagai hash) untuk verifikasi.
+// Alur   : Registrasi + verifikasi email berbasis OTP.
+// ============================================================
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;

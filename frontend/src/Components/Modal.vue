@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Components/Modal.vue
+     Peran  : Komponen dialog modal.
+     Alur   : Komponen UI dasar.
+     ============================================================ -->
+
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 

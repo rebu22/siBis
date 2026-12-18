@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Models/BugReport.php
+// Peran  : Model laporan bug beserta screenshot.
+// Alur   : Kanal bantuan.
+// ============================================================
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;

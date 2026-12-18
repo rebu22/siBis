@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Http/Controllers/RegulationController.php
+// Peran  : Menampilkan daftar, pencarian, dan detail kebijakan PDF.
+// Alur   : Perpustakaan regulasi publik.
+// ============================================================
+
 namespace App\Http\Controllers;
 
 use App\Models\Regulation;

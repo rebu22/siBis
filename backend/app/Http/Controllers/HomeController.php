@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Http/Controllers/HomeController.php
+// Peran  : Menampilkan beranda publik beserta info paket premium.
+// Alur   : Halaman publik; termasuk info harga paket Midtrans.
+// ============================================================
+
 namespace App\Http\Controllers;
 
 use App\Models\Regulation;

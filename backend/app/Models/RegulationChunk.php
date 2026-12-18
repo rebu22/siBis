@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Models/RegulationChunk.php
+// Peran  : Model potongan teks kebijakan untuk pencarian dan konteks AI.
+// Alur   : AI: sumber referensi dari dokumen regulasi.
+// ============================================================
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;

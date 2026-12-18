@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Services/MidtransService.php
+// Peran  : Integrasi Midtrans Snap, cek status, verifikasi webhook, dan sinkronisasi transaksi.
+// Alur   : Sistematis pembayaran Midtrans: Snap -> webhook/status -> aktivasi premium.
+// ============================================================
+
 namespace App\Services;
 
 use App\Models\AuditLog;
@@ -23,6 +29,7 @@ class MidtransService
 
     /** @return array{token?: string, redirect_url?: string} */
     // fungsi createSnap(): gunanya buat minta Midtrans bikinin halaman pembayaran baru beserta kode transaksinya (POST Snap /transactions) //
+    // [Sistematis pembayaran Midtrans] buat transaksi Snap dan dapatkan token + redirect_url.
     public function createSnap(Transaction $transaction): array
     {
         $transaction->loadMissing('user');
@@ -77,6 +84,7 @@ class MidtransService
     }
 
     // fungsi handleNotification(): gunanya buat nerima laporan otomatis dari Midtrans sekaligus ngecek tanda tangan keamanannya biar ga bisa dipalsuin (webhook SHA-512 signature) //
+    // [Sistematis pembayaran Midtrans] verifikasi signature SHA-512 dan nominal sebelum memproses webhook.
     public function handleNotification(array $payload): ?Transaction
     {
         if (! $this->configured()) {
@@ -113,6 +121,7 @@ class MidtransService
     }
 
     // fungsi sync(): gunanya buat nyamain status transaksi di database kita sama data dari Midtrans & ngaktifin paket premium user sekali aja kalo udah lunas //
+    // [Sistematis pembayaran Midtrans] sinkronkan status order dan aktifkan premium sekali saja.
     public function sync(Transaction $transaction, array $payload): Transaction
     {
         $rawStatus = strtolower((string) ($payload['transaction_status'] ?? ''));

@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Kebijakan/Index.vue
+     Peran  : Daftar dan pencarian kebijakan PDF.
+     Alur   : Perpustakaan regulasi publik.
+     ============================================================ -->
+
 <script setup>
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';

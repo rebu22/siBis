@@ -1,4 +1,11 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Admin/Dashboard.vue
+     Peran  : Dasbor admin dengan statistik, laporan terbaru, dan panel akun admin.
+     Alur   : Admin otomatis Premium (kuota 100/hari) terlihat di panel akun.
+     ============================================================ -->
+
 <script setup>
+// [Admin premium & kuota] panel akun menampilkan status Premium dan kuota admin 100/hari.
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';
 

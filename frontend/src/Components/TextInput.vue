@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Components/TextInput.vue
+     Peran  : Komponen input teks dengan auto-focus opsional.
+     Alur   : Komponen UI dasar.
+     ============================================================ -->
+
 <script setup>
 import { onMounted, ref } from 'vue';
 

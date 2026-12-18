@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Layouts/PublicLayout.vue
+     Peran  : Layout halaman publik dan konsultasi.
+     Alur   : Navigasi publik/user + footer adaptif.
+     ============================================================ -->
+
 <script setup>
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';

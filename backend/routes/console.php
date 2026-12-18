@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/routes/console.php
+// Peran  : Daftar jadwal perintah artisan (backup, health check, purge tamu).
+// Alur   : Operasional scheduler.
+// ============================================================
+
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;

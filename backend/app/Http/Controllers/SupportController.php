@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Http/Controllers/SupportController.php
+// Peran  : Menangani laporan bug dan pesan pengguna ke admin.
+// Alur   : Kanal bantuan.
+// ============================================================
+
 namespace App\Http\Controllers;
 
 use App\Models\BugReport;

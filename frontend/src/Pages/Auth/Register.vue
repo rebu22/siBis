@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Auth/Register.vue
+     Peran  : Halaman registrasi akun baru.
+     Alur   : Registrasi + verifikasi email OTP.
+     ============================================================ -->
+
 <script setup>
 import GuestLayout from '@/Layouts/GuestLayout.vue';
 import InputError from '@/Components/InputError.vue';

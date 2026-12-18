@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Http/Middleware/HandleInertiaRequests.php
+// Peran  : Membagikan props global ke seluruh halaman Inertia.
+// Alur   : Jembatan backend-frontend: auth, profil perusahaan, dan flash message.
+// ============================================================
+
 namespace App\Http\Middleware;
 
 use App\Models\CompanyProfile;

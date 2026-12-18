@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Auth/ForgotPassword.vue
+     Peran  : Halaman lupa password.
+     Alur   : Alur pemulihan akun.
+     ============================================================ -->
+
 <script setup>
 import GuestLayout from '@/Layouts/GuestLayout.vue';
 import InputError from '@/Components/InputError.vue';

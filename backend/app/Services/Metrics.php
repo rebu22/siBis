@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Services/Metrics.php
+// Peran  : Mencatat metrik pemanggilan layanan AI ke log.
+// Alur   : Operasional observabilitas tanpa data pribadi.
+// ============================================================
+
 namespace App\Services;
 
 use Illuminate\Support\Facades\Log;

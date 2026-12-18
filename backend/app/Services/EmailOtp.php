@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Services/EmailOtp.php
+// Peran  : Membuat, mengirim, dan memverifikasi OTP email.
+// Alur   : Registrasi + verifikasi email berbasis OTP.
+// ============================================================
+
 namespace App\Services;
 
 use App\Mail\OtpCodeMail;

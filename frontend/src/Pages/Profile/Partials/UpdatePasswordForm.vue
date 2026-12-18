@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Pages/Profile/Partials/UpdatePasswordForm.vue
+     Peran  : Form perubahan password.
+     Alur   : Keamanan akun.
+     ============================================================ -->
+
 <script setup>
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';

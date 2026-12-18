@@ -1,3 +1,9 @@
+<!-- ============================================================
+     File   : frontend/src/Components/InputError.vue
+     Peran  : Menampilkan pesan validasi input.
+     Alur   : Komponen UI dasar.
+     ============================================================ -->
+
 <script setup>
 defineProps({
     message: {

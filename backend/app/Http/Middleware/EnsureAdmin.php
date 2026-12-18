@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Http/Middleware/EnsureAdmin.php
+// Peran  : Membatasi akses hanya untuk pengguna dengan role admin.
+// Alur   : Otorisasi area admin.
+// ============================================================
+
 namespace App\Http\Middleware;
 
 use Closure;

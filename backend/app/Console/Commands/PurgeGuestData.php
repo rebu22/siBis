@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Console/Commands/PurgeGuestData.php
+// Peran  : Menghapus percakapan tamu yang lebih tua dari 30 hari.
+// Alur   : Retensi data tamu dan privasi (UU PDP).
+// ============================================================
+
 namespace App\Console\Commands;
 
 use App\Models\ChatSession;

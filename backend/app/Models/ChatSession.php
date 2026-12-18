@@ -1,5 +1,11 @@
 <?php
 
+// ============================================================
+// File   : backend/app/Models/ChatSession.php
+// Peran  : Model sesi percakapan milik akun atau tamu.
+// Alur   : Riwayat konsultasi AI.
+// ============================================================
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
