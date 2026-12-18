@@ -34,7 +34,13 @@ foreach ([
     }
 }
 
-require __DIR__.'/../backend/vendor/autoload.php';
+// vendor dipasang di root repo oleh composer install saat build Vercel, jadi arahin Laravel ke situ juga //
+$vendorDir = dirname(__DIR__).'/vendor';
+$_ENV['COMPOSER_VENDOR_DIR'] = $vendorDir;
+$_SERVER['COMPOSER_VENDOR_DIR'] = $vendorDir;
+putenv("COMPOSER_VENDOR_DIR={$vendorDir}");
+
+require $vendorDir.'/autoload.php';
 
 /** @var Application $app */
 $app = require_once __DIR__.'/../backend/bootstrap/app.php';

@@ -8,7 +8,7 @@
 /backend/.phpunit.cache
 /backend/auth.json
 /backend/vendor
-/backend/public/build
+/vendor
 /backend/public/fonts-manifest.dev.json
 /backend/public/hot
 /backend/public/storage

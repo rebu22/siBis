@@ -1,0 +1,1 @@
+import{C as e,T as t,_ as n}from"./app-C8XI6xdE.js";import{n as r}from"./TextInput-BTHs0xBq.js";var i={},a={class:`btn-primary`};function o(r,i){return e(),n(`button`,a,[t(r.$slots,`default`)])}var s=r(i,[[`render`,o]]);export{s as t};
