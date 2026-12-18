@@ -11,24 +11,27 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
-// kumpulan tes otomatis buat ngecek alur bayar Xendit, keamanan laporan lunas, sama kuota paket premium (PHPUnit feature test) //
+// kumpulan tes otomatis buat ngecek alur bayar Midtrans, keamanan laporan lunas, sama kuota paket premium (PHPUnit feature test) //
 class PremiumTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const SECRET_KEY = 'xnd_development_test';
+    private const SERVER_KEY = 'SB-Mid-server-test';
 
-    private const CALLBACK_TOKEN = 'callback-token-test';
+    private const SNAP_URL = 'https://app.sandbox.midtrans.com/snap/v1/transactions';
 
-    // fungsi setUp(): gunanya buat nyiapin kunci Xendit bohongan sama harga paket sebelum tiap tes dijalankan (test setup) //
+    private const STATUS_URL = 'https://api.sandbox.midtrans.com/v2/*/status';
+
+    // fungsi setUp(): gunanya buat nyiapin kunci Midtrans bohongan sama harga paket sebelum tiap tes dijalankan (test setup) //
     protected function setUp(): void
     {
         parent::setUp();
 
-        config()->set('services.xendit.secret_key', self::SECRET_KEY);
-        config()->set('services.xendit.callback_token', self::CALLBACK_TOKEN);
-        config()->set('services.xendit.premium_price', 49000);
-        config()->set('services.xendit.premium_days', 30);
+        config()->set('services.midtrans.server_key', self::SERVER_KEY);
+        config()->set('services.midtrans.client_key', 'SB-Mid-client-test');
+        config()->set('services.midtrans.production', false);
+        config()->set('services.midtrans.premium_price', 49000);
+        config()->set('services.midtrans.premium_days', 30);
     }
 
     // fungsi user(): gunanya buat bikin akun pengguna biasa yang emailnya udah terverifikasi buat bahan tes (test helper) //
@@ -59,34 +62,44 @@ class PremiumTest extends TestCase
         ]);
     }
 
-    // fungsi test_checkout_membuat_transaksi_pending_dan_mengarahkan_ke_xendit(): gunanya buat mastiin pas user klik bayar, data tagihan kebikin di database terus diarahkan ke alamat Xendit //
-    public function test_checkout_membuat_transaksi_pending_dan_mengarahkan_ke_xendit(): void
+    // fungsi signature(): gunanya buat bikin tanda tangan SHA-512 resmi Midtrans dari isi payload notifikasi (test helper) //
+    private function signature(array $payload): string
     {
+        return hash(
+            'sha512',
+            $payload['order_id'].$payload['status_code'].$payload['gross_amount'].self::SERVER_KEY
+        );
+    }
+
+    // fungsi test_checkout_membuat_transaksi_pending_dan_mengarahkan_ke_midtrans(): gunanya buat mastiin pas user klik bayar, data tagihan kebikin di database terus diarahkan ke halaman Snap Midtrans //
+    public function test_checkout_membuat_transaksi_pending_dan_mengarahkan_ke_midtrans(): void
+    {
+        $redirectUrl = 'https://app.sandbox.midtrans.com/snap/v4/redirection/abc-123';
+
         Http::fake([
-            'api.xendit.co/v2/invoices' => Http::response([
-                'id' => 'inv-1',
-                'invoice_url' => 'https://checkout.xendit.co/web/inv-1',
-                'status' => 'PENDING',
+            self::SNAP_URL => Http::response([
+                'token' => 'snap-token-1',
+                'redirect_url' => $redirectUrl,
             ]),
         ]);
 
         $user = $this->user();
 
         $this->actingAs($user)->post('/premium')
-            ->assertRedirect('https://checkout.xendit.co/web/inv-1');
+            ->assertRedirect($redirectUrl);
 
         $transaksi = Transaction::firstOrFail();
 
         $this->assertSame('pending', $transaksi->status);
         $this->assertSame(49000, $transaksi->amount);
         $this->assertSame(30, $transaksi->days);
-        $this->assertSame('inv-1', $transaksi->payment_ref);
-        $this->assertSame('https://checkout.xendit.co/web/inv-1', $transaksi->payment_url);
+        $this->assertSame('snap-token-1', $transaksi->payment_ref);
+        $this->assertSame($redirectUrl, $transaksi->payment_url);
 
         Http::assertSent(function (Request $request) use ($transaksi) {
-            return $request->url() === 'https://api.xendit.co/v2/invoices'
-                && $request['external_id'] === $transaksi->order_id
-                && $request['amount'] === 49000;
+            return $request->url() === self::SNAP_URL
+                && $request['transaction_details']['order_id'] === $transaksi->order_id
+                && $request['transaction_details']['gross_amount'] === 49000;
         });
     }
 
@@ -96,16 +109,16 @@ class PremiumTest extends TestCase
         $user = $this->user();
         $pending = $this->transaksi($user);
         $pending->forceFill([
-            'payment_ref' => 'inv-lama',
-            'payment_url' => 'https://checkout.xendit.co/web/inv-lama',
+            'payment_ref' => 'snap-lama',
+            'payment_url' => 'https://app.sandbox.midtrans.com/snap/v4/redirection/lama',
         ])->save();
 
         Http::fake();
 
         $this->actingAs($user)->post('/premium')
-            ->assertRedirect('https://checkout.xendit.co/web/inv-lama');
+            ->assertRedirect('https://app.sandbox.midtrans.com/snap/v4/redirection/lama');
 
-        // mastiin jumlah transaksi tetep 1 dan ga nembak server Xendit lagi //
+        // mastiin jumlah transaksi tetep 1 dan ga nembak server Midtrans lagi //
         $this->assertDatabaseCount('transactions', 1);
         Http::assertNothingSent();
     }
@@ -116,28 +129,30 @@ class PremiumTest extends TestCase
         $user = $this->user();
         $lama = $this->transaksi($user);
         $lama->forceFill([
-            'payment_ref' => 'inv-lama',
-            'payment_url' => 'https://checkout.xendit.co/web/inv-lama',
+            'payment_ref' => 'snap-lama',
+            'payment_url' => 'https://app.sandbox.midtrans.com/snap/v4/redirection/lama',
             'created_at' => now()->subMinutes(20),
         ])->save();
 
+        $redirectBaru = 'https://app.sandbox.midtrans.com/snap/v4/redirection/baru';
+
         Http::fake([
-            'api.xendit.co/v2/invoices' => Http::response([
-                'id' => 'inv-baru',
-                'invoice_url' => 'https://checkout.xendit.co/web/inv-baru',
+            self::SNAP_URL => Http::response([
+                'token' => 'snap-baru',
+                'redirect_url' => $redirectBaru,
             ]),
         ]);
 
         $this->actingAs($user)->post('/premium')
-            ->assertRedirect('https://checkout.xendit.co/web/inv-baru');
+            ->assertRedirect($redirectBaru);
 
         $this->assertDatabaseCount('transactions', 2);
     }
 
-    // fungsi test_checkout_tanpa_kunci_xendit_tidak_membuat_transaksi(): gunanya buat mastiin kalo kunci Xendit belum diisi, tombol bayar ditolak dan ga nyampah data transaksi //
-    public function test_checkout_tanpa_kunci_xendit_tidak_membuat_transaksi(): void
+    // fungsi test_checkout_tanpa_kunci_midtrans_tidak_membuat_transaksi(): gunanya buat mastiin kalo kunci Midtrans belum diisi, tombol bayar ditolak dan ga nyampah data transaksi //
+    public function test_checkout_tanpa_kunci_midtrans_tidak_membuat_transaksi(): void
     {
-        config()->set('services.xendit.secret_key', '');
+        config()->set('services.midtrans.server_key', '');
 
         $this->actingAs($this->user())->post('/premium')
             ->assertRedirect()
@@ -146,27 +161,29 @@ class PremiumTest extends TestCase
         $this->assertDatabaseCount('transactions', 0);
     }
 
-    // fungsi test_webhook_lunas_mengaktifkan_premium_sekali_saja(): gunanya buat mastiin laporan lunas dari Xendit ngaktifin paket premium 30 hari cukup sekali aja walaupun laporannya masuk berulang //
+    // fungsi test_webhook_lunas_mengaktifkan_premium_sekali_saja(): gunanya buat mastiin laporan lunas dari Midtrans ngaktifin paket premium 30 hari cukup sekali aja walaupun laporannya masuk berulang //
     public function test_webhook_lunas_mengaktifkan_premium_sekali_saja(): void
     {
         $user = $this->user();
         $transaksi = $this->transaksi($user);
 
         $payload = [
-            'external_id' => $transaksi->order_id,
-            'status' => 'PAID',
-            'payment_method' => 'QRIS',
-            'paid_at' => now()->toIso8601String(),
+            'order_id' => $transaksi->order_id,
+            'status_code' => '200',
+            'gross_amount' => '49000.00',
+            'transaction_status' => 'settlement',
+            'payment_type' => 'qris',
+            'settlement_time' => now()->toIso8601String(),
         ];
+        $payload['signature_key'] = $this->signature($payload);
 
-        $this->withHeader('x-callback-token', self::CALLBACK_TOKEN)
-            ->postJson('/xendit/webhook', $payload)->assertOk();
+        $this->postJson('/midtrans/notification', $payload)->assertOk();
 
         $transaksi->refresh();
         $user->refresh();
 
-        $this->assertSame('paid', $transaksi->status);
-        $this->assertSame('QRIS', $transaksi->payment_type);
+        $this->assertSame('settlement', $transaksi->status);
+        $this->assertSame('qris', $transaksi->payment_type);
         $this->assertNotNull($transaksi->paid_at);
         $this->assertSame('premium', $user->plan);
         $this->assertSame('premium', $user->effectivePlan());
@@ -175,42 +192,44 @@ class PremiumTest extends TestCase
 
         $until = $user->premium_until->toDateTimeString();
 
-        // laporan kedua dari Xendit (PAID terus SETTLED) ga boleh nambah masa aktif 30 hari lagi //
-        $this->withHeader('x-callback-token', self::CALLBACK_TOKEN)
-            ->postJson('/xendit/webhook', $payload + ['status' => 'SETTLED'])->assertOk();
+        // laporan kedua dari Midtrans ga boleh nambah masa aktif 30 hari lagi //
+        $this->postJson('/midtrans/notification', $payload)->assertOk();
 
         $this->assertSame($until, $user->fresh()->premium_until->toDateTimeString());
     }
 
-    // fungsi test_webhook_dengan_callback_token_salah_ditolak(): gunanya buat mastiin laporan lunas yang kunci rahasianya palsu langsung ditolak (HTTP 403) //
-    public function test_webhook_dengan_callback_token_salah_ditolak(): void
+    // fungsi test_webhook_dengan_signature_salah_ditolak(): gunanya buat mastiin laporan lunas yang tanda tangannya palsu langsung ditolak (HTTP 403) //
+    public function test_webhook_dengan_signature_salah_ditolak(): void
     {
         $user = $this->user();
         $transaksi = $this->transaksi($user);
 
-        $this->withHeader('x-callback-token', 'palsu')
-            ->postJson('/xendit/webhook', [
-                'external_id' => $transaksi->order_id,
-                'status' => 'PAID',
-            ])->assertForbidden();
+        $this->postJson('/midtrans/notification', [
+            'order_id' => $transaksi->order_id,
+            'status_code' => '200',
+            'gross_amount' => '49000.00',
+            'transaction_status' => 'settlement',
+            'signature_key' => 'palsu',
+        ])->assertForbidden();
 
         $this->assertSame('pending', $transaksi->fresh()->status);
         $this->assertSame('free', $user->fresh()->effectivePlan());
     }
 
-    // fungsi test_halaman_selesai_menanyakan_status_ke_xendit(): gunanya buat mastiin pas user balik ke halaman selesai, sistem langsung tanya status lunas ke Xendit dan ngaktifin premium //
-    public function test_halaman_selesai_menanyakan_status_ke_xendit(): void
+    // fungsi test_halaman_selesai_menanyakan_status_ke_midtrans(): gunanya buat mastiin pas user balik ke halaman selesai, sistem langsung tanya status lunas ke Midtrans dan ngaktifin premium //
+    public function test_halaman_selesai_menanyakan_status_ke_midtrans(): void
     {
         $user = $this->user();
         $transaksi = $this->transaksi($user);
-        $transaksi->forceFill(['payment_ref' => 'inv-1'])->save();
+        $transaksi->forceFill(['payment_ref' => 'snap-token-1'])->save();
 
         Http::fake([
-            'api.xendit.co/v2/invoices/inv-1' => Http::response([
-                'id' => 'inv-1',
-                'external_id' => $transaksi->order_id,
-                'status' => 'PAID',
-                'payment_method' => 'BCA',
+            self::STATUS_URL => Http::response([
+                'order_id' => $transaksi->order_id,
+                'status_code' => '200',
+                'gross_amount' => '49000.00',
+                'transaction_status' => 'settlement',
+                'payment_type' => 'bank_transfer',
             ]),
         ]);
 
@@ -220,7 +239,7 @@ class PremiumTest extends TestCase
             ->assertSessionHas('success');
 
         $this->assertSame('premium', $user->fresh()->effectivePlan());
-        $this->assertSame('paid', $transaksi->fresh()->status);
+        $this->assertSame('settlement', $transaksi->fresh()->status);
     }
 
     // fungsi test_admin_bisa_melihat_monitoring_pembayaran_dan_user_biasa_tidak(): gunanya buat mastiin halaman pantau pembayaran cuma bisa dibuka admin dan ditolak buat user biasa //
@@ -228,8 +247,8 @@ class PremiumTest extends TestCase
     {
         $admin = $this->admin();
         $pembeli = $this->user(['name' => 'Pembeli Premium']);
-        $transaksi = $this->transaksi($pembeli, 'paid');
-        $transaksi->forceFill(['paid_at' => now(), 'payment_type' => 'QRIS'])->save();
+        $transaksi = $this->transaksi($pembeli, 'settlement');
+        $transaksi->forceFill(['paid_at' => now(), 'payment_type' => 'qris'])->save();
 
         $this->actingAs($admin)->get('/admin/pembayaran')
             ->assertOk()
@@ -287,11 +306,12 @@ class PremiumTest extends TestCase
     // fungsi test_checkout_lewat_inertia_mengembalikan_lokasi_eksternal_tanpa_cors(): gunanya buat ngetes Bug #1 biar klik bayar dari tampilan Vue dapet kode 409 khusus pindah halaman luar supaya ga dicegat browser (Inertia::location / bebas CORS) //
     public function test_checkout_lewat_inertia_mengembalikan_lokasi_eksternal_tanpa_cors(): void
     {
+        $redirectUrl = 'https://app.sandbox.midtrans.com/snap/v4/redirection/inertia';
+
         Http::fake([
-            'api.xendit.co/v2/invoices' => Http::response([
-                'id' => 'inv-inertia',
-                'invoice_url' => 'https://checkout.xendit.co/web/inv-inertia',
-                'status' => 'PENDING',
+            self::SNAP_URL => Http::response([
+                'token' => 'snap-inertia',
+                'redirect_url' => $redirectUrl,
             ]),
         ]);
 
@@ -301,50 +321,53 @@ class PremiumTest extends TestCase
             ->withHeader('X-Inertia', 'true')
             ->post('/premium')
             ->assertStatus(409)
-            ->assertHeader('X-Inertia-Location', 'https://checkout.xendit.co/web/inv-inertia');
+            ->assertHeader('X-Inertia-Location', $redirectUrl);
 
         // klik ulang pas tagihan masih pending juga wajib balikin kode 409 ke alamat tagihan yang sama //
         $this->actingAs($user)
             ->withHeader('X-Inertia', 'true')
             ->post('/premium')
             ->assertStatus(409)
-            ->assertHeader('X-Inertia-Location', 'https://checkout.xendit.co/web/inv-inertia');
+            ->assertHeader('X-Inertia-Location', $redirectUrl);
 
         $this->assertDatabaseCount('transactions', 1);
     }
 
-    // fungsi test_webhook_ditolak_saat_callback_token_di_pengaturan_masih_kosong(): gunanya buat ngetes Bug #2 biar kalo kunci verifikasi di .env lupa diisi, orang luar tetep ga bisa nembak laporan lunas palsu tanpa header token (cegah bypass token kosong) //
-    public function test_webhook_ditolak_saat_callback_token_di_pengaturan_masih_kosong(): void
+    // fungsi test_webhook_ditolak_saat_kunci_server_di_pengaturan_masih_kosong(): gunanya buat ngetes Bug #2 biar kalo kunci verifikasi di .env lupa diisi, orang luar tetep ga bisa nembak laporan lunas palsu tanpa signature valid (cegah bypass) //
+    public function test_webhook_ditolak_saat_kunci_server_di_pengaturan_masih_kosong(): void
     {
-        config()->set('services.xendit.callback_token', '');
+        config()->set('services.midtrans.server_key', '');
 
         $user = $this->user();
         $transaksi = $this->transaksi($user);
 
-        $this->postJson('/xendit/webhook', [
-            'external_id' => $transaksi->order_id,
-            'status' => 'PAID',
+        $this->postJson('/midtrans/notification', [
+            'order_id' => $transaksi->order_id,
+            'status_code' => '200',
+            'gross_amount' => '49000.00',
+            'transaction_status' => 'settlement',
+            'signature_key' => 'apa-saja',
         ])->assertForbidden();
 
         $this->assertSame('pending', $transaksi->fresh()->status);
         $this->assertSame('free', $user->fresh()->effectivePlan());
     }
 
-    // fungsi test_halaman_selesai_tetap_aman_dan_tidak_menimpa_data_saat_xendit_gangguan(): gunanya buat ngetes Bug #3 biar kalo server Xendit lagi error 500 pas ditanya, halaman selesai ga ikut rusak dan data asli transaksi ga ketimpa pesan error (HTTP error check) //
-    public function test_halaman_selesai_tetap_aman_dan_tidak_menimpa_data_saat_xendit_gangguan(): void
+    // fungsi test_halaman_selesai_tetap_aman_dan_tidak_menimpa_data_saat_midtrans_gangguan(): gunanya buat ngetes Bug #3 biar kalo server Midtrans lagi error 500 pas ditanya, halaman selesai ga ikut rusak dan data asli transaksi ga ketimpa pesan error (HTTP error check) //
+    public function test_halaman_selesai_tetap_aman_dan_tidak_menimpa_data_saat_midtrans_gangguan(): void
     {
         $user = $this->user();
         $transaksi = $this->transaksi($user);
-        $dataAsli = ['id' => 'inv-1', 'invoice_url' => 'https://checkout.xendit.co/web/inv-1'];
+        $dataAsli = ['token' => 'snap-token-1', 'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v4/redirection/abc'];
         $transaksi->forceFill([
-            'payment_ref' => 'inv-1',
+            'payment_ref' => 'snap-token-1',
             'raw_response' => $dataAsli,
         ])->save();
 
         Http::fake([
-            'api.xendit.co/v2/invoices/inv-1' => Http::response([
-                'error_code' => 'SERVER_ERROR',
-                'message' => 'Xendit sedang gangguan',
+            self::STATUS_URL => Http::response([
+                'status_code' => '500',
+                'status_message' => 'Midtrans sedang gangguan',
             ], 500),
         ]);
 

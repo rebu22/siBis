@@ -87,7 +87,7 @@ class GuestAccessTest extends TestCase
 
         for ($i = 1; $i <= 6; $i++) {
             $this->withCookie('sibis_guest', $tamu)
-                ->post('/konsultasi', ['question' => "Pertanyaan nomor {$i}?"])
+                ->post('/konsultasi', ['question' => "Apa syarat mendirikan PT nomor {$i}?"])
                 ->assertRedirect();
         }
 

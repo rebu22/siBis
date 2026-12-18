@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Ganti nama kolom khusus Midtrans menjadi nama netral untuk Xendit.
+ * Ganti nama kolom khusus Snap menjadi nama netral agar dipakai integrasi Midtrans.
  * Tidak ada data transaksi saat migrasi ini dibuat, jadi rename aman.
  */
 return new class extends Migration
