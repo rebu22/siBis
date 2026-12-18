@@ -13,14 +13,13 @@ use App\Models\OtpCode;
 use App\Models\Regulation;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Services\EmailOtp;
 use App\Services\RegulationIndexer;
 use Aws\S3\S3Client;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -29,9 +28,18 @@ use Inertia\Response;
 // ngatur semua halaman admin: dasbor, OTP, pantau user, kelola regulasi, laporan, pesan, bayar, & log audit //
 class AdminController extends Controller
 {
-    public function dashboard(): Response
+    public function dashboard(Request $request): Response
     {
+        $admin = $request->user();
+
         return Inertia::render('Admin/Dashboard', [
+            'account' => [
+                'role' => $admin->role,
+                'plan' => $admin->effectivePlan(),
+                'quota_remaining' => $admin->quotaRemaining(),
+                'quota_limit' => $admin->dailyQuota(),
+                'premium_until' => $admin->isAdmin() ? null : $admin->premium_until?->toDateTimeString(),
+            ],
             'stats' => [
                 'users' => User::query()->count(),
                 'chats' => ChatSession::query()->count(),
@@ -40,14 +48,22 @@ class AdminController extends Controller
                 'regulations' => Regulation::query()->count(),
                 'bugs_open' => BugReport::query()->where('status', 'baru')->count(),
                 'messages_unread' => ContactMessage::query()->whereNull('read_at')->count(),
-                'premium_users' => User::query()
-                    ->where('plan', 'premium')
-                    ->where(fn ($query) => $query->whereNull('premium_until')->orWhere('premium_until', '>', now()))
-                    ->count(),
+                'premium_users' => $this->premiumUsersQuery()->count(),
                 'transactions_pending' => Transaction::query()->where('status', 'pending')->count(),
             ],
             'reports' => AnswerReport::query()->with('message:id,body')->latest('id')->take(10)->get(),
         ]);
+    }
+
+    private function premiumUsersQuery()
+    {
+        return User::query()->where(
+            fn ($query) => $query
+                ->where('role', 'admin')
+                ->orWhere(fn ($premium) => $premium
+                    ->where('plan', 'premium')
+                    ->where(fn ($active) => $active->whereNull('premium_until')->orWhere('premium_until', '>', now())))
+        );
     }
 
     public function showTwoFactor(Request $request): Response
@@ -59,50 +75,30 @@ class AdminController extends Controller
     }
 
     // kirim kode OTP sekali pake & langsung hangusin kode lama //
-    public function sendOtp(Request $request): RedirectResponse
+    public function sendOtp(Request $request, EmailOtp $otpService): RedirectResponse
     {
-        $user = $request->user();
-
-        $user->otpCodes()->whereNull('consumed_at')->update(['consumed_at' => now()]);
-
-        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-
-        $user->otpCodes()->create([
-            'code_hash' => Hash::make($code),
-            'expires_at' => now()->addSeconds(OtpCode::TTL_SECONDS),
-        ]);
-
-        // pas dev pake MAIL_MAILER=log, jadi kodenya bisa diintip di storage/logs/laravel.log //
-        Mail::raw(
-            "Kode verifikasi admin siBis: {$code}\n\nBerlaku ".intdiv(OtpCode::TTL_SECONDS, 60).' menit. Jangan bagikan kode ini.',
-            fn ($message) => $message->to($user->email)->subject('Kode verifikasi admin siBis'),
-        );
+        $otpService->send($request->user(), OtpCode::PURPOSE_ADMIN);
 
         return back()->with('success', 'Kode verifikasi dikirim ke email admin.');
     }
 
     // cek kode OTP, maksimal 5x salah per kode //
-    public function verifyOtp(Request $request): RedirectResponse
+    public function verifyOtp(Request $request, EmailOtp $otpService): RedirectResponse
     {
         $request->validate(['code' => ['required', 'string', 'digits:6']]);
 
         $user = $request->user();
 
-        $otp = $user->otpCodes()->whereNull('consumed_at')->latest('id')->first();
+        $error = $otpService->verify(
+            $user,
+            OtpCode::PURPOSE_ADMIN,
+            $request->string('code')->toString(),
+        );
 
-        if ($otp === null || ! $otp->isUsable()) {
-            return back()->with('error', 'Kode tidak valid atau sudah kedaluwarsa. Minta kode baru.');
+        if ($error !== null) {
+            return back()->with('error', $error);
         }
 
-        $otp->increment('attempts');
-
-        if (! Hash::check($request->string('code')->toString(), $otp->code_hash)) {
-            $remaining = max(0, OtpCode::MAX_ATTEMPTS - $otp->attempts);
-
-            return back()->with('error', "Kode salah. Sisa percobaan: {$remaining}.");
-        }
-
-        $otp->update(['consumed_at' => now()]);
         $user->forceFill(['two_factor_at' => now()])->save();
 
         return redirect()->route('admin.dashboard')->with('success', 'Verifikasi dua faktor berhasil.');
@@ -129,7 +125,7 @@ class AdminController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => $user->role,
-                'plan' => (string) $user->plan,
+                'plan' => $user->effectivePlan(),
                 'verified' => $user->email_verified_at?->toDateString(),
                 'quota_used' => $user->quota_date?->isToday() ? $user->quota_used : 0,
                 'quota_limit' => $user->dailyQuota(),
@@ -143,7 +139,7 @@ class AdminController extends Controller
             'summary' => [
                 'total' => User::query()->count(),
                 'verified' => User::query()->whereNotNull('email_verified_at')->count(),
-                'premium' => User::query()->where('plan', 'premium')->count(),
+                'premium' => $this->premiumUsersQuery()->count(),
                 'asked_today' => (int) User::query()->whereDate('quota_date', now()->toDateString())->sum('quota_used'),
             ],
         ]);

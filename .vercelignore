@@ -5,3 +5,5 @@ backend/public/hot
 docs
 .git
 *.zip
+
+backend/storage/app/regs-import

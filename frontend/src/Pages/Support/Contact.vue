@@ -32,8 +32,10 @@ function kirim() {
             <p class="eyebrow">Bantuan</p>
             <h1 class="mt-3 text-h-sm font-bold text-slate-900">Hubungi admin</h1>
             <p class="mt-2 max-w-2xl text-body-sm text-slate-500">
-                Sampaikan pertanyaan, saran, atau kendala non-teknis. Admin membaca
-                pesan di dasbor dan membalas lewat email yang kamu isi.
+                Pesanmu tersimpan di kotak masuk dasbor admin (menu
+                <span class="font-semibold text-slate-900">Pesan masuk</span>), bukan
+                dikirim sebagai email ke admin. Cantumkan email aktif agar admin dapat
+                membalas.
             </p>
         </template>
 
@@ -106,7 +108,8 @@ function kirim() {
                         {{ form.processing ? 'Mengirim…' : 'Kirim pesan' }}
                     </button>
                     <p class="text-caption text-slate-500">
-                        Untuk kendala teknis, gunakan
+                        Admin menerima pesan ini di dasbor, bukan lewat email. Untuk
+                        kendala teknis, gunakan
                         <a :href="route('bug.create')" class="link-quiet">lapor bug</a>.
                     </p>
                 </div>

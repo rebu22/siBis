@@ -1,6 +1,7 @@
 <script setup>
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import SiteFooter from '@/Components/SiteFooter.vue';
 
 const page = usePage();
 const user = computed(() => page.props.auth.user);
@@ -39,6 +40,7 @@ const user = computed(() => page.props.auth.user);
                         >Premium</Link
                     >
                     <Link
+                        v-if="user?.role !== 'admin'"
                         :href="route('contact.create')"
                         :class="route().current('contact.*') ? 'nav-link-active' : 'nav-link'"
                         >Bantuan</Link
@@ -120,5 +122,7 @@ const user = computed(() => page.props.auth.user);
         <main>
             <slot />
         </main>
+
+        <SiteFooter />
     </div>
 </template>

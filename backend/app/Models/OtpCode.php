@@ -10,12 +10,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * UC-03: OTP admin. Kode disimpan sebagai hash (bukan plaintext), sekali pakai, berbatas waktu.
  * Angka pastinya tidak ada di SRS — dipilih wajar: 6 digit, 5 menit, maks 5 percobaan.
  */
-#[Fillable(['user_id', 'code_hash', 'expires_at', 'attempts', 'consumed_at'])]
+#[Fillable(['user_id', 'purpose', 'code_hash', 'expires_at', 'attempts', 'consumed_at'])]
 class OtpCode extends Model
 {
     public const TTL_SECONDS = 300;
 
     public const MAX_ATTEMPTS = 5;
+
+    public const PURPOSE_ADMIN = 'admin';
+
+    public const PURPOSE_REGISTRATION = 'registration';
 
     protected function casts(): array
     {

@@ -48,6 +48,12 @@ function kirim() {
                 lakukan, dan apa yang muncul. Lampiran screenshot sangat membantu
                 kami memperbaiki lebih cepat.
             </p>
+            <p class="mt-3 max-w-2xl rounded-card border border-indigo-100 bg-indigo-50/60 px-4 py-3 text-body-sm text-slate-700">
+                Laporanmu masuk ke menu
+                <span class="font-semibold text-slate-900">Laporan bug</span> di dasbor
+                admin, bukan dikirim sebagai email ke admin. Kami tidak membalas
+                otomatis, jadi isi email aktif bila ingin dihubungi.
+            </p>
 
             <form
                 class="mt-8 rounded-card border border-slate-100 bg-white p-6 shadow-soft sm:p-8"
@@ -114,7 +120,8 @@ function kirim() {
                         {{ form.processing ? 'Mengirim…' : 'Kirim laporan' }}
                     </button>
                     <p class="text-caption text-slate-500">
-                        Laporan dibaca admin. Kami tidak membalas otomatis.
+                        Laporan dibaca admin di dasbor, bukan lewat email admin. Kami
+                        tidak membalas otomatis.
                     </p>
                 </div>
             </form>

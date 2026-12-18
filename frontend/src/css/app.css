@@ -82,6 +82,22 @@
             focus-visible:ring-offset-2;
     }
 
+    .mobile-nav-link {
+        @apply flex min-h-[44px] items-center rounded-lg px-3 text-body-sm font-medium
+            text-slate-700 transition-colors duration-200 hover:bg-slate-50 hover:text-indigo-700
+            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500;
+    }
+
+    .mobile-nav-link-active {
+        @apply bg-indigo-50 font-semibold text-indigo-700;
+    }
+
+    .footer-link {
+        @apply text-body-sm text-slate-500 transition-colors duration-200 hover:text-indigo-600
+            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500
+            focus-visible:ring-offset-2;
+    }
+
     .hairline {
         @apply border-t border-slate-200;
     }
@@ -133,6 +149,16 @@
 
 .iso-right {
     transform: rotateY(-6deg);
+}
+
+/* Batasi kutipan rujukan supaya daftar sumber tetap ringkas. */
+@layer utilities {
+    .line-clamp-3 {
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
 }
 
 /* Prompt §6: hormati pengguna yang sensitif terhadap animasi. */

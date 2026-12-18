@@ -2,15 +2,18 @@
 import PublicLayout from '@/Layouts/PublicLayout.vue';
 import InputError from '@/Components/InputError.vue';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { nextTick, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 
 const props = defineProps({
     messages: { type: Array, default: () => [] },
     quota: { type: Object, required: true },
+    session: { type: Object, default: null },
 });
 
-const form = useForm({ question: '' });
+const form = useForm({ question: '', session_id: props.session?.id ?? null });
 const scroller = ref(null);
+const pendingQuestion = ref('');
+const creatingSession = ref(false);
 
 const REASONS = [
     ['salah_pasal', 'Menyebut pasal yang salah'],
@@ -23,22 +26,79 @@ const REASONS = [
 const openReport = ref(null);
 const report = useForm({ reason: 'salah_pasal', note: '' });
 
+// Pertanyaan langsung tampil di kotak chat agar pengguna tahu pesannya sudah terkirim.
+const displayMessages = computed(() => {
+    if (!pendingQuestion.value) return props.messages;
+
+    return [
+        ...props.messages,
+        {
+            id: 'pending-question',
+            role: 'user',
+            body: pendingQuestion.value,
+            sources: [],
+            degraded: false,
+            optimistic: true,
+            my_score: null,
+        },
+    ];
+});
+
 // Gulir kotak chat saja, bukan halaman: kolom tanya tetap terlihat tanpa scroll.
 const scrollDown = () =>
     nextTick(() => {
         if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight;
     });
 
+watch(
+    () => props.session?.id,
+    (id) => {
+        form.session_id = id ?? null;
+    },
+);
 watch(() => props.messages.length, scrollDown);
 
 function send() {
+    if (form.processing || props.quota.remaining < 1) return;
+
+    const question = form.question.trim();
+    if (question.length < 3) return;
+
+    form.question = question;
+    form.session_id = props.session?.id ?? null;
+    pendingQuestion.value = question;
+    scrollDown();
+
     form.post(route('consultation.ask'), {
         preserveScroll: true,
         onSuccess: () => {
             form.reset('question');
+            pendingQuestion.value = '';
             scrollDown();
         },
+        onError: () => {
+            pendingQuestion.value = '';
+        },
+        onFinish: () => {
+            pendingQuestion.value = '';
+        },
     });
+}
+
+function newSession() {
+    if (creatingSession.value || form.processing) return;
+
+    creatingSession.value = true;
+    router.post(
+        route('consultation.new'),
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                creatingSession.value = false;
+            },
+        },
+    );
 }
 
 function rate(messageId, score) {
@@ -79,34 +139,58 @@ scrollDown();
                         percakapan baru tersimpan di akun.
                     </p>
                 </div>
-                <p class="text-caption text-slate-500">
-                    Kuota hari ini: <span class="font-semibold text-slate-900">{{ quota.remaining }}</span> /
-                    {{ quota.limit }} · paket {{ quota.plan }}
-                </p>
+
+                <div class="flex flex-col items-start gap-3 sm:items-end">
+                    <p class="text-caption text-slate-500">
+                        Kuota hari ini:
+                        <span class="font-semibold text-slate-900">{{ quota.remaining }}</span>
+                        / {{ quota.limit }} · paket {{ quota.plan }}
+                    </p>
+                    <button
+                        type="button"
+                        class="btn-ghost btn-sm min-h-[44px]"
+                        :disabled="creatingSession || form.processing"
+                        @click="newSession"
+                    >
+                        {{ creatingSession ? 'Menyiapkan sesi...' : 'Sesi baru' }}
+                    </button>
+                </div>
             </div>
         </template>
 
-        <div class="mx-auto max-w-[880px] px-6 py-10">
+        <div class="mx-auto max-w-[880px] px-4 py-8 sm:px-6 sm:py-10">
             <!-- Satu kotak berbingkai: daftar pesan menggulir di dalamnya, kolom tanya menetap di bawah. -->
             <div
-                class="flex h-[calc(100vh-21.5rem)] min-h-[380px] flex-col overflow-hidden rounded-card border border-slate-200 bg-white shadow-soft"
+                class="flex flex-col overflow-hidden rounded-card border border-slate-200 bg-white shadow-soft"
             >
                 <div
+                    v-if="session"
+                    class="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3 sm:px-7"
+                >
+                    <p class="text-caption text-slate-500">Sesi aktif</p>
+                    <p class="truncate text-body-sm font-semibold text-slate-700">
+                        {{ session.title || 'Percakapan baru' }}
+                    </p>
+                </div>
+
+                <div
                     ref="scroller"
-                    class="flex-1 space-y-6 overflow-y-auto overscroll-contain p-5 sm:p-7"
+                    class="flex-1 space-y-6 p-5 sm:max-h-[60vh] sm:overflow-y-auto sm:overscroll-contain sm:p-7"
                 >
                     <p
-                        v-if="!messages.length"
+                        v-if="!displayMessages.length"
                         class="rounded-card border border-slate-100 bg-slate-50 p-8 text-body-sm text-slate-500"
                     >
-                        Belum ada percakapan. Tulis pertanyaan pertama Anda, misalnya
-                        “Apa syarat sah perjanjian kerja sama usaha?” atau “Dokumen apa
-                        yang disiapkan untuk mendirikan PT Perorangan?”.
+                        {{
+                            session
+                                ? 'Sesi baru siap. Tulis pertanyaan pertama untuk topik ini.'
+                                : 'Belum ada percakapan. Tulis pertanyaan pertama Anda, misalnya “Apa syarat sah perjanjian kerja sama usaha?” atau “Dokumen apa yang disiapkan untuk mendirikan PT Perorangan?”.'
+                        }}
                     </p>
 
                     <ol class="space-y-6">
                         <li
-                            v-for="message in messages"
+                            v-for="message in displayMessages"
                             :key="message.id"
                             :class="message.role === 'user' ? 'flex justify-end' : 'flex'"
                         >
@@ -134,30 +218,40 @@ scrollDown();
                                     </p>
                                 </div>
 
+                                <p
+                                    v-if="message.optimistic"
+                                    class="mt-1.5 text-right text-caption text-slate-500"
+                                >
+                                    Terkirim ke AI
+                                </p>
+
                                 <div
                                     v-if="message.role === 'assistant' && message.sources.length"
                                     class="mt-3 rounded-card border border-slate-100 bg-slate-50 p-5"
                                 >
                                     <p class="eyebrow">Referensi</p>
-                                    <ol class="mt-3 space-y-2">
+                                    <ol class="mt-3 grid gap-3 sm:grid-cols-2">
                                         <li
                                             v-for="(source, index) in message.sources"
-                                            :key="index"
-                                            class="text-caption text-slate-500"
+                                            :key="`${source.url}-${index}`"
+                                            class="rounded-lg border border-slate-200 bg-white p-3 text-caption text-slate-500"
                                         >
-                                            <span class="font-medium text-slate-700"
-                                                >[{{ index + 1 }}] {{ source.title }}</span
+                                            <p class="font-medium text-slate-700">
+                                                [{{ index + 1 }}] {{ source.title }}
+                                            </p>
+                                            <p
+                                                v-if="source.snippet"
+                                                class="line-clamp-3 mt-1 leading-relaxed"
                                             >
-                                            <span v-if="source.snippet">
-                                                — {{ source.snippet }}</span
-                                            >
+                                                {{ source.snippet }}
+                                            </p>
                                             <a
                                                 v-if="source.url"
                                                 :href="source.url"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                class="link-quiet ml-1 text-caption"
-                                                >buka PDF</a
+                                                class="link-quiet mt-2 inline-flex min-h-[32px] items-center text-caption"
+                                                >Buka regulasi</a
                                             >
                                         </li>
                                     </ol>
@@ -255,6 +349,33 @@ scrollDown();
                                 </form>
                             </div>
                         </li>
+
+                        <li
+                            v-if="form.processing && pendingQuestion"
+                            class="flex"
+                            role="status"
+                            aria-live="polite"
+                        >
+                            <div class="w-full max-w-[88%]">
+                                <div
+                                    class="rounded-card border border-slate-200 bg-white px-5 py-4 shadow-soft"
+                                >
+                                    <div class="flex items-center gap-3">
+                                        <span
+                                            class="inline-flex h-2.5 w-2.5 rounded-full bg-indigo-500 motion-safe:animate-pulse"
+                                            aria-hidden="true"
+                                        />
+                                        <p class="text-body-sm font-medium text-slate-700">
+                                            AI sedang menyusun jawaban...
+                                        </p>
+                                    </div>
+                                    <p class="mt-1.5 text-caption text-slate-500">
+                                        Pertanyaan Anda sudah diterima. Jawaban lengkap muncul
+                                        di sini setelah selesai diproses.
+                                    </p>
+                                </div>
+                            </div>
+                        </li>
                     </ol>
                 </div>
 
@@ -269,22 +390,27 @@ scrollDown();
                         rows="2"
                         maxlength="1000"
                         required
-                        :disabled="quota.remaining < 1"
+                        :disabled="quota.remaining < 1 || form.processing"
                         class="input mt-3"
                         placeholder="Tulis pertanyaan hukum bisnis Anda"
                         @keydown.enter.exact.prevent="send"
                     />
                     <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
-                        <p class="text-caption text-slate-500">
-                            {{ form.question.length }}/1000 · Enter mengirim, Shift+Enter
-                            baris baru
+                        <p class="text-caption text-slate-500" :aria-live="form.processing ? 'polite' : 'off'">
+                            <template v-if="form.processing">
+                                Pertanyaan sudah terkirim ke AI. Menunggu jawaban...
+                            </template>
+                            <template v-else>
+                                {{ form.question.length }}/1000 · Enter mengirim, Shift+Enter
+                                baris baru
+                            </template>
                         </p>
                         <button
                             type="submit"
                             class="btn-primary"
                             :disabled="form.processing || quota.remaining < 1"
                         >
-                            {{ form.processing ? 'Memproses…' : 'Kirim pertanyaan' }}
+                            {{ form.processing ? 'Menunggu jawaban...' : 'Kirim pertanyaan' }}
                         </button>
                     </div>
                     <InputError class="mt-3" :message="form.errors.question" />

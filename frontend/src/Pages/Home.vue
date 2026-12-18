@@ -16,6 +16,25 @@ defineProps({
 const company = computed(() => usePage().props.company);
 const user = computed(() => usePage().props.auth.user);
 
+// Jangan tampilkan kontak contoh dari data awal sebagai kontak resmi.
+const contactLine = computed(() => {
+    const data = company.value ?? {};
+    const clean = (value, blocked) => {
+        const text = String(value ?? '').trim();
+        const lower = text.toLowerCase();
+
+        return text && !blocked.some((item) => lower.includes(item)) ? text : null;
+    };
+
+    return [
+        clean(data.contact_email, ['.test']),
+        clean(data.contact_phone, ['0000000', '000-000']),
+        clean(data.address, ['contoh']),
+    ]
+        .filter(Boolean)
+        .join(' · ');
+});
+
 // arahkan tombol utama langsung ke halaman konsultasi karena tamu boleh coba tanpa daftar dulu (CTA link) //
 const ctaHref = computed(() => route('consultation.index'));
 
@@ -95,7 +114,7 @@ const rupiah = new Intl.NumberFormat('id-ID', {
                             <span class="h-2.5 w-2.5 rounded-full bg-slate-200" />
                             <span class="h-2.5 w-2.5 rounded-full bg-slate-200" />
                             <p class="ml-2 text-caption text-slate-500">
-                                sibis.test/konsultasi
+                                siBis / konsultasi
                             </p>
                         </div>
 
@@ -120,9 +139,9 @@ const rupiah = new Intl.NumberFormat('id-ID', {
                                 <div class="mt-4 rounded-card bg-indigo-50 p-4">
                                     <p class="eyebrow">Referensi</p>
                                     <ol class="mt-3 space-y-2 text-caption text-slate-600">
-                                        <li>[1] PP No. 8 Tahun 2021 — Perseroan Perorangan</li>
+                                        <li>[1] PP No. 8 Tahun 2021 - Perseroan Perorangan</li>
                                         <li>
-                                            [2] UU No. 11 Tahun 2020 — Cipta Kerja, Pasal 109A
+                                            [2] UU No. 6 Tahun 2023 - Cipta Kerja
                                         </li>
                                     </ol>
                                 </div>
@@ -247,22 +266,22 @@ const rupiah = new Intl.NumberFormat('id-ID', {
                     <div>
                         <p class="eyebrow">Visi</p>
                         <p class="mt-4 text-body-sm text-slate-500">
-                            {{ company?.vision ?? '—' }}
+                            {{ company?.vision ?? 'Belum diisi' }}
                         </p>
                     </div>
                     <div>
                         <p class="eyebrow">Misi</p>
                         <p class="mt-4 text-body-sm text-slate-500">
-                            {{ company?.mission ?? '—' }}
+                            {{ company?.mission ?? 'Belum diisi' }}
                         </p>
                     </div>
                     <div>
                         <p class="eyebrow">Layanan</p>
                         <p class="mt-4 whitespace-pre-line text-body-sm text-slate-500">
-                            {{ company?.services ?? '—' }}
+                            {{ company?.services ?? 'Belum diisi' }}
                         </p>
-                        <p class="mt-4 text-caption text-slate-500">
-                            {{ company?.contact_email }} · {{ company?.contact_phone }}
+                        <p v-if="contactLine" class="mt-4 text-caption text-slate-500">
+                            {{ contactLine }}
                         </p>
                     </div>
                 </div>

@@ -76,9 +76,42 @@ class AdminCmsTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('Admin/Users')
                 ->where('summary.total', 2)
-                ->where('summary.premium', 1)
+                ->where('summary.premium', 2)
                 ->where('summary.asked_today', 7)
                 ->has('users.data', 2));
+    }
+
+    public function test_admin_mendapat_kuota_premium_100_dan_tampil_di_dasbor(): void
+    {
+        $admin = $this->admin();
+        $admin->forceFill([
+            'plan' => 'free',
+            'quota_used' => 3,
+            'quota_date' => now(),
+        ])->save();
+
+        $admin->refresh();
+
+        $this->assertSame('premium', $admin->effectivePlan());
+        $this->assertSame(100, $admin->dailyQuota());
+        $this->assertSame(97, $admin->quotaRemaining());
+
+        $this->actingAs($admin)->get('/admin')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('Admin/Dashboard')
+                ->where('account.plan', 'premium')
+                ->where('account.quota_remaining', 97)
+                ->where('account.quota_limit', 100)
+                ->where('stats.premium_users', 1));
+
+        $this->actingAs($admin)->get('/konsultasi')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('Consultation/Index')
+                ->where('quota.plan', 'premium')
+                ->where('quota.limit', 100)
+                ->where('quota.remaining', 97));
     }
 
     public function test_unggah_pdf_menyimpan_berkas_sekaligus_mengindeksnya_ke_chatbot(): void

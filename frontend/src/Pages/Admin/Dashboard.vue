@@ -4,6 +4,7 @@ import { Head, Link } from '@inertiajs/vue3';
 
 // data kiriman dari backend: angka statistik utama aplikasi sama 10 laporan jawaban AI terbaru (Inertia props) //
 defineProps({
+    account: { type: Object, required: true },
     stats: { type: Object, required: true },
     reports: { type: Array, default: () => [] },
 });
@@ -35,6 +36,42 @@ const LABELS = {
         </template>
 
         <div class="mx-auto max-w-[1040px] px-6 py-10">
+            <section
+                class="mb-6 rounded-card border border-indigo-100 bg-gradient-to-r from-indigo-50/80 via-white to-violet-50/60 p-6 shadow-soft"
+            >
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <p class="eyebrow">Akun admin</p>
+                        <div class="mt-2 flex flex-wrap items-center gap-2">
+                            <span class="badge bg-emerald-50 text-emerald-700">
+                                {{ account.plan === 'premium' ? 'Premium' : 'Gratis' }}
+                            </span>
+                            <span class="text-body-sm text-slate-600">
+                                Admin otomatis mendapatkan paket Premium.
+                            </span>
+                        </div>
+                    </div>
+                    <Link :href="route('consultation.index')" class="btn-ghost btn-sm">
+                        Buka konsultasi
+                    </Link>
+                </div>
+
+                <dl class="mt-5 grid gap-4 sm:grid-cols-2">
+                    <div class="rounded-xl border border-indigo-100/80 bg-white/80 px-4 py-3">
+                        <dt class="eyebrow">Kuota hari ini</dt>
+                        <dd class="mt-1 text-h-sm font-bold tabular-nums text-slate-900">
+                            {{ account.quota_remaining }} / {{ account.quota_limit }}
+                        </dd>
+                    </div>
+                    <div class="rounded-xl border border-indigo-100/80 bg-white/80 px-4 py-3">
+                        <dt class="eyebrow">Masa aktif</dt>
+                        <dd class="mt-1 text-sub-sm font-semibold text-slate-900">
+                            {{ account.premium_until ? account.premium_until : 'Tanpa batas' }}
+                        </dd>
+                    </div>
+                </dl>
+            </section>
+
             <dl class="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
                 <div
                     v-for="(value, key) in stats"

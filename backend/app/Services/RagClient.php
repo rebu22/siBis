@@ -19,6 +19,8 @@ class RagClient
 {
     public const DEGRADED_ANSWER = 'Layanan konsultasi sementara tidak tersedia. Silakan coba beberapa saat lagi.';
 
+    public const OUT_OF_SCOPE_ANSWER = 'Maaf, pertanyaan tersebut di luar cakupan layanan siBis. Saya hanya dapat membantu pertanyaan seputar regulasi dan hukum bisnis di Indonesia. Silakan ajukan pertanyaan yang berkaitan dengan regulasi bisnis Anda.';
+
     private const DISCLAIMER = 'Jawaban ini bersifat edukasi, bukan nasihat hukum untuk kasus tertentu.';
 
     /** ponytail: model kecil di CPU lambat kalau prompt panjang. 4 giliran terakhir cukup untuk menyambung percakapan; naikkan kalau pindah ke model/host lebih cepat. */
@@ -35,16 +37,33 @@ class RagClient
     ) {}
 
     /** @param  iterable<int, ChatMessage>  $history  pesan sebelum pertanyaan baru
-     *  @return array{answer: string, sources: array<int, array<string, mixed>>, degraded: bool} */
+     *  @return array{answer: string, sources: array<int, array<string, mixed>>, degraded: bool, rejected?: bool} */
     public function ask(string $question, iterable $history = []): array
     {
         $mulai = microtime(true);
+
+        if (! RegulationIntent::matches($question)) {
+            $this->metrics->record('rag.ask', [
+                'status' => 'rejected',
+                'http_status' => null,
+                'duration_ms' => $this->durasi($mulai),
+                'sources' => 0,
+                'answer_chars' => mb_strlen(self::OUT_OF_SCOPE_ANSWER),
+            ]);
+
+            return [
+                'answer' => self::OUT_OF_SCOPE_ANSWER,
+                'sources' => [],
+                'degraded' => false,
+                'rejected' => true,
+            ];
+        }
 
         $sources = $this->indexer->search($question);
         $messages = $this->messages($question, $history, $sources);
 
         try {
-            $jawaban = $this->complete($messages);
+            $jawaban = self::plainText($this->complete($messages));
             $durasi = $this->durasi($mulai);
             $sumber = $this->sources($sources);
 
@@ -203,11 +222,11 @@ class RagClient
         $system = 'Anda asisten siBis, pendamping hukum bisnis untuk pemilik usaha kecil di Indonesia. '
             ."KONTEKS berisi potongan peraturan yang mungkin relevan.\n"
             ."Aturan:\n"
-            ."1. Pertanyaan hukum: jawab berdasarkan KONTEKS dan tulis nomor rujukannya seperti [1] setiap kali menyebut dasar hukum.\n"
-            ."2. Sapaan, obrolan, atau pertanyaan tentang kemampuan Anda: jawab wajar dan singkat, tidak perlu memakai KONTEKS.\n"
-            ."3. Jangan mengarang pasal, angka, atau nama peraturan yang tidak ada di KONTEKS.\n"
-            ."4. Jika pertanyaan hukum tidak terjawab KONTEKS, katakan terus terang dan sebutkan peraturan yang tersedia.\n"
-            ."5. Jangan membuka jawaban dengan sapaan atau perkenalan diri; langsung ke inti.\n"
+            ."1. Jawab berdasarkan KONTEKS dan tulis nomor rujukan seperti [1] setiap kali menyebut dasar hukum.\n"
+            ."2. Jangan mengarang pasal, angka, atau nama peraturan yang tidak ada di KONTEKS.\n"
+            ."3. Jika KONTEKS kosong atau tidak memuat jawabannya, katakan terus terang bahwa perpustakaan regulasi belum memuatnya, tanpa mengarang rujukan.\n"
+            ."4. Jangan membuka jawaban dengan sapaan atau perkenalan diri; langsung ke inti.\n"
+            ."5. Gunakan teks polos tanpa format Markdown: jangan memakai tanda bintang (**), garis bawah (__), pagar (#), atau backtick.\n"
             .'6. Ringkas, tanpa janji hasil. Bila jawaban memuat dasar hukum, tutup dengan: '.self::DISCLAIMER;
 
         $messages = [['role' => 'system', 'content' => $system]];
@@ -229,6 +248,17 @@ class RagClient
         ];
 
         return $messages;
+    }
+
+    /** Buang penanda Markdown agar jawaban tampil polos seperti teks yang dikirim model. */
+    public static function plainText(string $text): string
+    {
+        $text = preg_replace('/^(\s*)\*\s+/mu', '$1- ', $text) ?? $text;
+        $text = preg_replace('/(\*\*|__)(.+?)\1/su', '$2', $text) ?? $text;
+        $text = preg_replace('/(?<!\*)\*(?!\*)([^*\n]+)\*(?!\*)/u', '$1', $text) ?? $text;
+        $text = preg_replace('/^\s{0,3}#{1,6}\s+/mu', '', $text) ?? $text;
+
+        return trim(str_replace(['**', '`'], '', $text));
     }
 
     private function durasi(float $mulai): int
@@ -263,7 +293,7 @@ class RagClient
                 'url' => (string) ($source['url'] ?? ''),
                 'snippet' => (string) ($source['snippet'] ?? ''),
             ])
-            ->take(5)
+            ->take(RegulationIndexer::TOP_K)
             ->values()
             ->all();
     }

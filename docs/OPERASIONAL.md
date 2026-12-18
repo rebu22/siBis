@@ -60,7 +60,7 @@ Setiap panggilan ke layanan RAG menulis satu baris JSON ke
 
 Yang **tidak** dicatat: isi pertanyaan, jawaban, nama, atau email.
 
-- `status`: `ok`, `error` (HTTP gagal), `exception` (timeout/koneksi).
+- `status`: `ok`, `rejected` (di luar cakupan regulasi), `error` (HTTP gagal), `exception` (timeout/koneksi).
 - `duration_ms`: latensi panggilan LLM/RAG.
 - Ambang lambat: `RAG_SLOW_MS` (default 10000). Di atas ambang dicatat
   `warning` di log utama.

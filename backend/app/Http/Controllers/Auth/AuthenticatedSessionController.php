@@ -33,6 +33,12 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
+        if (! $request->user()->hasVerifiedEmail()) {
+            return redirect()
+                ->route('verification.notice')
+                ->with('status', 'Masukkan kode 6 digit yang dikirim ke email Anda.');
+        }
+
         return redirect()->intended(route('dashboard', absolute: false));
     }
 

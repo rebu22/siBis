@@ -54,7 +54,7 @@ const LABEL_STATUS = {
 
 // fungsi tanggal(): gunanya buat ngubah teks waktu dari server jadi tampilan tanggal & jam Indonesia yang rapi //
 function tanggal(iso) {
-    if (!iso) return '—';
+    if (!iso) return '-';
 
     return new Intl.DateTimeFormat('id-ID', {
         day: '2-digit',
@@ -183,7 +183,7 @@ function tanggal(iso) {
                             </p>
                             <p v-else-if="pending" class="mt-3 text-caption text-amber-700">
                                 Kamu masih punya tagihan yang belum dibayar. Klik tombol untuk
-                                melanjutkan pembayaran yang sama — tidak membuat tagihan baru.
+                                melanjutkan pembayaran yang sama, tanpa membuat tagihan baru.
                             </p>
                             <p v-else class="mt-3 text-caption text-slate-500">
                                 Kamu akan diarahkan ke halaman pembayaran Midtrans. Setelah
@@ -238,7 +238,7 @@ function tanggal(iso) {
                                     </span>
                                 </td>
                                 <td class="px-6 py-4 text-body-sm text-slate-600">
-                                    {{ item.payment_type ?? '—' }}
+                                    {{ item.payment_type ?? '-' }}
                                 </td>
                                 <td class="whitespace-nowrap px-6 py-4 text-caption text-slate-500">
                                     {{ tanggal(item.created_at) }}

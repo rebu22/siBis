@@ -7,6 +7,7 @@ use App\Models\AnswerReport;
 use App\Models\ChatMessage;
 use App\Models\ChatSession;
 use App\Services\RagClient;
+use App\Services\RegulationIntent;
 use App\Support\GuestQuota;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -21,15 +22,37 @@ class ConsultationController extends Controller
     /** Berapa pesan sebelumnya yang dikirim sebagai konteks ke LLM (batasi biaya token). */
     private const HISTORY_TURNS = 8;
 
-    /** UC-08 / RF-06: selalu lanjut sesi terakhir; riwayat lengkap ada di halaman terpisah. */
+    /** UC-08 / RF-06: buka sesi yang dipilih, atau sesi terakhir bila tidak ada parameter. */
     public function index(Request $request): Response
     {
-        $session = $this->sessions($request)->latest('id')->first();
+        $sessionId = $request->integer('session');
+
+        $session = $sessionId > 0
+            ? $this->sessions($request)->findOrFail($sessionId)
+            : $this->sessions($request)->latest('id')->first();
 
         return Inertia::render('Consultation/Index', [
             'messages' => $session ? $this->thread($session, $this->actor($request)) : [],
             'quota' => $this->quota($request),
+            'session' => $session ? [
+                'id' => $session->id,
+                'title' => $session->title,
+            ] : null,
         ]);
+    }
+
+    /** Mulai percakapan baru tanpa menumpuk sesi kosong. */
+    public function storeSession(Request $request): RedirectResponse
+    {
+        $session = $this->sessions($request)->doesntHave('messages')->latest('id')->first()
+            ?? ChatSession::create($this->actor($request));
+
+        $this->sessions($request)
+            ->doesntHave('messages')
+            ->whereKeyNot($session->id)
+            ->delete();
+
+        return redirect()->route('consultation.index', ['session' => $session->id]);
     }
 
     /** UC-07 langkah 2: simpan pertanyaan, panggil LLM, simpan jawaban + referensinya. */
@@ -39,6 +62,7 @@ class ConsultationController extends Controller
 
         $data = $request->validate([
             'question' => ['required', 'string', 'min:3', 'max:1000'],
+            'session_id' => ['nullable', 'integer'],
         ]);
 
         // NFR: kuota dihitung server-side; permintaan di luar kuota tidak dikirim ke LLM.
@@ -48,8 +72,10 @@ class ConsultationController extends Controller
                 : 'Kuota tamu hari ini sudah habis. Daftar gratis untuk 5 pertanyaan baru setiap hari.');
         }
 
-        $session = $this->sessions($request)->latest('id')->first()
-            ?? ChatSession::create($this->actor($request));
+        $session = ! empty($data['session_id'])
+            ? $this->sessions($request)->findOrFail($data['session_id'])
+            : ($this->sessions($request)->latest('id')->first()
+                ?? ChatSession::create($this->actor($request)));
 
         // ponytail: jawaban gagal tidak boleh masuk konteks, model kecil menirunya sebagai jawaban sendiri.
         $history = $session->messages()->where('degraded', false)->latest('id')->take(self::HISTORY_TURNS)->get()->reverse()->values();
@@ -65,8 +91,8 @@ class ConsultationController extends Controller
             'degraded' => $result['degraded'],
         ]);
 
-        // NFR-17: jawaban degraded tidak menghabiskan kuota user.
-        if (! $result['degraded']) {
+        // NFR-17: jawaban degraded dan penolakan di luar cakupan tidak menghabiskan kuota.
+        if (! $result['degraded'] && ! ($result['rejected'] ?? false)) {
             $user ? $user->consumeQuota() : GuestQuota::consume($request);
         }
 
@@ -81,6 +107,7 @@ class ConsultationController extends Controller
     {
         return Inertia::render('History/Index', [
             'sessions' => $this->sessions($request)
+                ->has('messages')
                 ->withCount('messages')
                 ->latest('id')
                 ->paginate(15)
@@ -197,15 +224,38 @@ class ConsultationController extends Controller
                 : $rating->guest_token === $actor['guest_token'])
             ?->score;
 
-        return $messages->map(fn (ChatMessage $message) => [
-            'id' => $message->id,
-            'role' => $message->role,
-            'body' => $message->body,
-            'sources' => $message->sources ?? [],
-            'degraded' => $message->degraded,
-            'created_at' => $message->created_at?->toDateTimeString(),
-            'my_score' => $message->role === 'assistant' ? $mine($message) : null,
-        ])->all();
+        $question = null;
+
+        return $messages->map(function (ChatMessage $message) use (&$question, $mine) {
+            if ($message->role === 'user') {
+                $question = $message->body;
+            }
+
+            $body = $message->body;
+            $sources = $message->sources ?? [];
+            $degraded = $message->degraded;
+
+            // Samakan riwayat lama: pertanyaan non-regulasi ditolak dan tanpa referensi.
+            if ($message->role === 'assistant' && $question !== null && ! RegulationIntent::matches($question)) {
+                $body = RagClient::OUT_OF_SCOPE_ANSWER;
+                $sources = [];
+                $degraded = false;
+            }
+
+            if ($message->role === 'assistant') {
+                $body = RagClient::plainText($body);
+            }
+
+            return [
+                'id' => $message->id,
+                'role' => $message->role,
+                'body' => $body,
+                'sources' => $sources,
+                'degraded' => $degraded,
+                'created_at' => $message->created_at?->toDateTimeString(),
+                'my_score' => $message->role === 'assistant' ? $mine($message) : null,
+            ];
+        })->all();
     }
 
     /** @return array{remaining: int, limit: int, plan: string} */

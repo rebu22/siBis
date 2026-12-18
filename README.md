@@ -2,10 +2,10 @@
 
 Aplikasi web untuk pelaku usaha di Indonesia: konsultasi hukum bisnis awal
 (perpajakan, perizinan berusaha, pendirian badan usaha) dengan jawaban AI yang
-selalu menyertakan rujukan regulasi, ditambah perpustakaan kebijakan PDF,
+menyertakan rujukan regulasi untuk pertanyaan hukum bisnis, ditambah perpustakaan kebijakan PDF,
 riwayat konsultasi, langganan premium, dan kanal bantuan.
 
-> Jawaban AI bukan pengganti advokat. Setiap jawaban menyertakan sumber dan
+> Jawaban AI bukan pengganti advokat. Jawaban untuk pertanyaan hukum bisnis menyertakan sumber dan
 > peringatan bahwa pengguna tetap perlu berkonsultasi dengan ahli hukum.
 
 ## Tumpukan

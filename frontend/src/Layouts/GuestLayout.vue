@@ -1,6 +1,9 @@
 <script setup>
-import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import { Link } from '@inertiajs/vue3';
+
+defineProps({
+    wide: { type: Boolean, default: false },
+});
 </script>
 
 <template>
@@ -17,14 +20,14 @@ import { Link } from '@inertiajs/vue3';
         />
 
         <Link href="/" class="flex items-baseline gap-2" aria-label="siBis">
-            <ApplicationLogo class="h-10 w-10 text-indigo-600" />
             <span class="gradient-text text-sub-sm font-bold tracking-tight"
                 >siBis</span
             >
         </Link>
 
         <div
-            class="mt-8 w-full max-w-md rounded-card border border-slate-100 bg-white p-6 shadow-soft sm:p-8"
+            class="mt-8 w-full rounded-card border border-slate-100 bg-white p-6 shadow-soft sm:p-8"
+            :class="wide ? 'max-w-2xl' : 'max-w-md'"
         >
             <slot />
         </div>

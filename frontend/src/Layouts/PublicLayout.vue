@@ -1,10 +1,18 @@
 <script setup>
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
+import SiteFooter from '@/Components/SiteFooter.vue';
 
 const page = usePage();
 const user = computed(() => page.props.auth.user);
-const company = computed(() => page.props.company);
+const menuOpen = ref(false);
+
+watch(
+    () => page.url,
+    () => {
+        menuOpen.value = false;
+    },
+);
 </script>
 
 <template>
@@ -19,9 +27,10 @@ const company = computed(() => page.props.company);
         <!-- Top bar tunggal: logo kiri, menu tengah, CTA kanan -->
         <header
             class="sticky top-0 z-30 border-b border-slate-200 bg-white/80 backdrop-blur-md"
+            @keydown.escape.window="menuOpen = false"
         >
             <div
-                class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6"
+                class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 sm:py-4"
             >
                 <Link href="/" class="flex items-baseline gap-2">
                     <span class="gradient-text text-sub-sm font-extrabold tracking-tight"
@@ -32,7 +41,7 @@ const company = computed(() => page.props.company);
                     >
                 </Link>
 
-                <nav class="flex flex-wrap items-center gap-6">
+                <nav class="hidden items-center gap-6 lg:flex" aria-label="Navigasi utama">
                     <Link
                         :href="route('consultation.index')"
                         :class="route().current('consultation.*') ? 'nav-link-active' : 'nav-link'"
@@ -54,6 +63,7 @@ const company = computed(() => page.props.company);
                         >Premium</Link
                     >
                     <Link
+                        v-if="user?.role !== 'admin'"
                         :href="route('contact.create')"
                         :class="route().current('contact.*') ? 'nav-link-active' : 'nav-link'"
                         >Bantuan</Link
@@ -66,9 +76,9 @@ const company = computed(() => page.props.company);
                     >
                 </nav>
 
-                <div class="flex items-center gap-4">
+                <div class="hidden items-center gap-4 lg:flex">
                     <template v-if="user">
-                        <span class="hidden text-body-sm font-medium text-slate-500 sm:inline">{{
+                        <span class="text-body-sm font-medium text-slate-500">{{
                             user.name
                         }}</span>
                         <Link :href="route('profile.edit')" class="nav-link">Profil</Link>
@@ -86,6 +96,119 @@ const company = computed(() => page.props.company);
                             >Daftar gratis</Link
                         >
                     </template>
+                </div>
+
+                <button
+                    type="button"
+                    class="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50 lg:hidden"
+                    :aria-expanded="menuOpen"
+                    aria-controls="mobile-menu"
+                    :aria-label="menuOpen ? 'Tutup menu' : 'Buka menu'"
+                    @click="menuOpen = !menuOpen"
+                >
+                    <svg
+                        v-if="!menuOpen"
+                        class="h-5 w-5"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M4 7h16M4 12h16M4 17h16" />
+                    </svg>
+                    <svg
+                        v-else
+                        class="h-5 w-5"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        aria-hidden="true"
+                    >
+                        <path d="m6 6 12 12M18 6 6 18" />
+                    </svg>
+                </button>
+            </div>
+
+            <div
+                v-if="menuOpen"
+                id="mobile-menu"
+                class="border-t border-slate-200 bg-white lg:hidden"
+            >
+                <div class="mx-auto max-w-7xl px-4 py-4 sm:px-6">
+                    <nav class="grid gap-1" aria-label="Navigasi seluler">
+                        <Link
+                            :href="route('consultation.index')"
+                            class="mobile-nav-link"
+                            :class="route().current('consultation.*') ? 'mobile-nav-link-active' : ''"
+                            >Konsultasi</Link
+                        >
+                        <Link
+                            :href="route('history.index')"
+                            class="mobile-nav-link"
+                            :class="route().current('history.*') ? 'mobile-nav-link-active' : ''"
+                            >Riwayat</Link
+                        >
+                        <Link
+                            href="/kebijakan"
+                            class="mobile-nav-link"
+                            :class="route().current('regulations.*') ? 'mobile-nav-link-active' : ''"
+                            >Kebijakan</Link
+                        >
+                        <Link
+                            :href="route('premium.index')"
+                            class="mobile-nav-link"
+                            :class="route().current('premium.*') ? 'mobile-nav-link-active' : ''"
+                            >Premium</Link
+                        >
+                        <Link
+                            v-if="user?.role !== 'admin'"
+                            :href="route('contact.create')"
+                            class="mobile-nav-link"
+                            :class="route().current('contact.*') ? 'mobile-nav-link-active' : ''"
+                            >Bantuan</Link
+                        >
+                        <Link
+                            v-if="user?.role === 'admin'"
+                            :href="route('admin.dashboard')"
+                            class="mobile-nav-link"
+                            :class="route().current('admin.*') ? 'mobile-nav-link-active' : ''"
+                            >Admin</Link
+                        >
+                    </nav>
+
+                    <div class="mt-4 border-t border-slate-200 pt-4">
+                        <template v-if="user">
+                            <p class="px-3 text-caption text-slate-500">
+                                Masuk sebagai <span class="font-semibold text-slate-700">{{ user.name }}</span>
+                            </p>
+                            <div class="mt-2 grid gap-1">
+                                <Link :href="route('profile.edit')" class="mobile-nav-link"
+                                    >Profil</Link
+                                >
+                                <Link
+                                    :href="route('logout')"
+                                    method="post"
+                                    as="button"
+                                    class="mobile-nav-link text-left"
+                                    >Keluar</Link
+                                >
+                            </div>
+                        </template>
+                        <template v-else>
+                            <div class="grid gap-2">
+                                <Link :href="route('login')" class="mobile-nav-link"
+                                    >Masuk</Link
+                                >
+                                <Link :href="route('register')" class="btn-primary w-full"
+                                    >Daftar gratis</Link
+                                >
+                            </div>
+                        </template>
+                    </div>
                 </div>
             </div>
         </header>
@@ -144,84 +267,13 @@ const company = computed(() => page.props.company);
             <slot />
         </main>
 
-        <footer class="mt-16 border-t border-slate-200 bg-white sm:mt-24">
-            <div
-                class="mx-auto grid max-w-7xl gap-10 px-4 py-16 sm:grid-cols-3 sm:px-6 lg:py-24"
-            >
-                <div>
-                    <p class="gradient-text text-sub-sm font-extrabold">siBis</p>
-                    <p class="mt-4 max-w-xs text-body-sm text-slate-500">
-                        Informasi edukasi awal, bukan nasihat mengikat. Konsultasikan ke advokat
-                        berlisensi.
-                    </p>
-                    <p class="mt-4 max-w-xs text-caption text-slate-500">
-                        Data percakapan diperlakukan sebagai data pribadi (UU No. 27 Tahun 2022).
-                    </p>
-                </div>
-
-                <div>
-                    <p class="text-body-sm font-semibold text-slate-900">Navigasi</p>
-                    <ul class="mt-4 space-y-3">
-                        <li>
-                            <Link
-                                href="/kebijakan"
-                                class="text-body-sm text-slate-500 transition-colors duration-200 hover:text-indigo-600"
-                                >Kebijakan</Link
-                            >
-                        </li>
-                        <li>
-                            <Link
-                                :href="route('consultation.index')"
-                                class="text-body-sm text-slate-500 transition-colors duration-200 hover:text-indigo-600"
-                                >Konsultasi</Link
-                            >
-                        </li>
-                        <li>
-                            <Link
-                                :href="route('register')"
-                                class="text-body-sm text-slate-500 transition-colors duration-200 hover:text-indigo-600"
-                                >Daftar</Link
-                            >
-                        </li>
-                        <li>
-                            <Link
-                                :href="route('bug.create')"
-                                class="text-body-sm text-slate-500 transition-colors duration-200 hover:text-indigo-600"
-                                >Lapor bug</Link
-                            >
-                        </li>
-                        <li v-if="user">
-                            <Link
-                                :href="route('contact.create')"
-                                class="text-body-sm text-slate-500 transition-colors duration-200 hover:text-indigo-600"
-                                >Hubungi admin</Link
-                            >
-                        </li>
-                    </ul>
-                </div>
-
-                <div>
-                    <p class="text-body-sm font-semibold text-slate-900">Kontak</p>
-                    <ul class="mt-4 space-y-3 text-body-sm text-slate-500">
-                        <li>{{ company?.contact_email ?? '—' }}</li>
-                        <li>{{ company?.contact_phone ?? '—' }}</li>
-                        <li>{{ company?.address ?? '—' }}</li>
-                    </ul>
-                </div>
-            </div>
-
-            <div class="mx-auto max-w-7xl border-t border-slate-200 px-4 py-6 sm:px-6">
-                <p class="text-caption text-slate-500">
-                    © {{ new Date().getFullYear() }} siBis — Sistem Informasi Konsultasi Hukum
-                    Bisnis Berbasis AI.
-                </p>
-            </div>
-        </footer>
+        <SiteFooter />
 
         <!-- Ikon chatbot kanan-bawah (wajib SRS 3.1) -->
         <Link
+            v-if="!route().current('consultation.*') && !route().current('premium.*')"
             :href="route('consultation.index')"
-            class="btn-primary fixed bottom-6 right-6 z-40 shadow-button"
+            class="btn-primary fixed bottom-5 right-4 z-40 min-h-[48px] shadow-button sm:bottom-6 sm:right-6"
             aria-label="Buka konsultasi AI"
         >
             <svg

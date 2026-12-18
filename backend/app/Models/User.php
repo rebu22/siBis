@@ -45,9 +45,14 @@ class User extends Authenticatable implements MustVerifyEmail
     /**
      * Premium aktif bila paketnya premium dan masa aktif belum lewat.
      * `premium_until` null dianggap aktif tanpa batas (akun lama/seed admin).
+     * Admin selalu berstatus premium agar kuota penuhnya 100/hari.
      */
     public function hasActivePremium(): bool
     {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
         return $this->plan === 'premium'
             && ($this->premium_until === null || $this->premium_until->isFuture());
     }

@@ -27,6 +27,7 @@ Route::post('/midtrans/notification', [PremiumController::class, 'notification']
 // halaman konsultasi AI, riwayat chat, sama info paket premium; tamu tanpa akun tetep boleh coba pake penanda tamu (guest-token middleware) //
 Route::middleware('guest-token')->group(function () {
     Route::get('/konsultasi', [ConsultationController::class, 'index'])->name('consultation.index');
+    Route::post('/konsultasi/sesi', [ConsultationController::class, 'storeSession'])->name('consultation.new');
     Route::post('/konsultasi', [ConsultationController::class, 'ask'])->middleware('throttle:consult')->name('consultation.ask');
 
     Route::get('/riwayat', [ConsultationController::class, 'history'])->name('history.index');

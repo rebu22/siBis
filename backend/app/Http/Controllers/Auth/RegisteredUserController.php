@@ -3,8 +3,9 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\OtpCode;
 use App\Models\User;
-use Illuminate\Auth\Events\Registered;
+use App\Services\EmailOtp;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -29,7 +30,7 @@ class RegisteredUserController extends Controller
      *
      * @throws ValidationException
      */
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, EmailOtp $otp): RedirectResponse
     {
         // UC-01: data usaha (profil usaha) dikumpulkan sekaligus saat register.
         $data = $request->validate([
@@ -54,11 +55,14 @@ class RegisteredUserController extends Controller
             'city' => $data['city'] ?? null,
         ]);
 
-        event(new Registered($user));
-
         Auth::login($user);
+        $request->session()->regenerate();
 
-        // habis daftar langsung arahin ke halaman verifikasi email biar user cek kotak masuk sekali di awal //
-        return redirect()->route('verification.notice');
+        $otp->send($user, OtpCode::PURPOSE_REGISTRATION);
+
+        // akun baru cukup memasukkan kode 6 digit yang dikirim ke email //
+        return redirect()
+            ->route('verification.notice')
+            ->with('status', 'Kode 6 digit sudah dikirim ke '.$user->email.'.');
     }
 }

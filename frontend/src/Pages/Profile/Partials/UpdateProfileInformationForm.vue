@@ -70,22 +70,11 @@ const form = useForm({
             <div v-if="mustVerifyEmail && user.email_verified_at === null">
                 <p class="mt-2 text-body-sm text-slate-700">
                     Email Anda belum terverifikasi.
-                    <Link
-                        :href="route('verification.send')"
-                        method="post"
-                        as="button"
-                        class="link-quiet"
-                    >
-                        Klik untuk kirim ulang email verifikasi.
+                    <Link :href="route('verification.notice')" class="link-quiet">
+                        Masukkan kode 6 digit
                     </Link>
+                    yang dikirim ke email Anda.
                 </p>
-
-                <div
-                    v-show="status === 'verification-link-sent'"
-                    class="mt-2 text-body-sm font-medium text-emerald-700"
-                >
-                    Tautan verifikasi baru sudah dikirim ke email Anda.
-                </div>
             </div>
 
             <div class="flex items-center gap-4">
